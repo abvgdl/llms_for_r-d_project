@@ -27,8 +27,8 @@ def _components(method, override):
     from src.paper_loader import load_paper
 
     if method == "baseline":
-        from src.baseline import baseline
-        return Components(load_paper, create_client, baseline=baseline)
+        from src.baseline import run_baseline
+        return Components(load_paper, create_client, baseline=run_baseline)
     from src.retrieval import retrieve
     from src.verification import verify
     return Components(load_paper, create_client, retrieve, verify)
@@ -112,8 +112,9 @@ def main(argv=None, *, components=None, root=ROOT):
     error_path = args.log_dir / f"{prefix}.errors.jsonl"
     before_path = args.log_dir / f"{prefix}.before.jsonl"
     output_paths = [args.output, error_path]
+    output_paths.append(trace_path)
     if args.method == "agent":
-        output_paths.extend((trace_path, before_path))
+        output_paths.append(before_path)
     resolved = {path.resolve() for path in output_paths}
     if len(resolved) != len(output_paths) or args.input.resolve() in resolved:
         parser.error("Input, output, and log files must be distinct")

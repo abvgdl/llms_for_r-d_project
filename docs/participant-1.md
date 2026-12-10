@@ -8,12 +8,13 @@ EMNLP 2025, с. 19889–19899. JSON — преобразованная верс�
 
 ## Запуск
 
-Подготовленный JSON запускается на Python 3.9+ без сторонних библиотек.
+Для загрузки JSON и запуска тестов нужны Python 3.9+ и зависимости из `requirements.txt`.
 Для повторного извлечения из PDF нужны macOS, Swift из Xcode Command Line Tools и PDFKit.
 
 ```sh
 curl -fL https://aclanthology.org/2025.emnlp-main.1006.pdf -o /tmp/2025.emnlp-main.1006.pdf
 python3 scripts/prepare_paper.py /tmp/2025.emnlp-main.1006.pdf
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -p 'test_participant1.py' -v
 ```
 
@@ -42,7 +43,9 @@ original = get_block(paper, candidates[0]["bid"])
 только поле `text`. `get_block` возвращает исходный блок целиком,
 включая метку таблицы или рисунка. Неизвестный `bid` вызывает `KeyError`.
 `load_paper` различает отсутствующий файл (`FileNotFoundError`) и ошибки
-формата (`PaperFormatError`, подкласс `ValueError`).
+формата (`PaperFormatError`, подкласс `ValueError`). Загрузчик проверяет
+командную схему и уникальность `bid`. Порядок блоков сохраняется как в JSON,
+поэтому переставленные статьи из набора устойчивости также загружаются.
 
 ## Что проверено
 

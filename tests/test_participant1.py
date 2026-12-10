@@ -42,19 +42,21 @@ class PaperLoaderTest(unittest.TestCase):
                 load_paper(path)
             for changes, error in [
                 ({"bid": "b001"}, "duplicate bid"),
-                ({"page": True}, "positive integer"),
-                ({"bid": "b000"}, "numbered bids"),
+                ({"page": True}, "not valid"),
+                ({"kind": "invalid"}, "not one of"),
             ]:
                 paper = deepcopy(DEV)
                 paper["blocks"][1].update(changes)
                 path.write_text(json.dumps(paper), encoding="utf-8")
                 with self.subTest(changes=changes), self.assertRaisesRegex(PaperFormatError, error):
                     load_paper(path)
-            paper = deepcopy(DEV)
-            paper["blocks"][0]["page"] = 3
-            path.write_text(json.dumps(paper), encoding="utf-8")
-            with self.assertRaisesRegex(PaperFormatError, "pages must be in ascending order"):
-                load_paper(path)
+
+    def test_load_preserves_reordered_article(self):
+        data = ARTICLE.parents[1] / "examples"
+        original = load_paper(data / "SYNTH_P01.json")
+        reordered = load_paper(data / "SYNTH_P01_reordered.json")
+        self.assertEqual(reordered["blocks"], original["blocks"][::-1])
+        self.assertEqual(get_block(reordered, "b003"), get_block(original, "b003"))
 
 
 class RetrievalTest(unittest.TestCase):

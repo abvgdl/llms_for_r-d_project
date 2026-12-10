@@ -21,9 +21,9 @@ def validate_record(schema_name, record):
     validator(schema_name).validate(record)
 
 
-def validate_paper(paper, paper_id):
+def validate_paper(paper, paper_id=None):
     validate_record("paper", paper)
-    if paper["paper_id"] != paper_id:
+    if paper_id is not None and paper["paper_id"] != paper_id:
         raise ValidationError(f"Expected paper_id {paper_id!r}, got {paper['paper_id']!r}")
     blocks = {block["bid"]: block for block in paper["blocks"]}
     if len(blocks) != len(paper["blocks"]):

@@ -2,9 +2,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from run import main
 from src.agent import Components
+from src.baseline import run_baseline
+from src.llm_client import LLMClient
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +71,61 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.invoke("baseline"), 0)
         self.assertEqual(read_rows(self.out), [PREDICTION])
         self.assertFalse(self.client.calls)
+
+    def test_baseline_logs_full_input_separately_from_prediction(self):
+        class BaselineClient:
+            def __init__(self):
+                self.calls = []
+
+            def complete_json(inner, *, system_prompt, user_prompt):
+                inner.calls.append((system_prompt, json.loads(user_prompt)))
+                return {key: value for key, value in PREDICTION.items() if key != "instance_id"}
+
+        client = BaselineClient()
+        self.components = Components(
+            load_paper=lambda path: json.loads(path.read_text(encoding="utf-8")),
+            make_client=lambda: client,
+            baseline=run_baseline,
+        )
+        self.assertEqual(self.invoke("baseline"), 0)
+        self.assertEqual(len(client.calls), 1)
+        event, = read_rows(self.directory / "baseline-result.trace.jsonl")
+        self.assertEqual(event["stage"], "baseline_input")
+        self.assertEqual(event["submitted_blocks"], client.calls[0][1]["paper"]["blocks"])
+        prediction, = read_rows(self.out)
+        self.assertNotIn("submitted_blocks", prediction)
+
+
+    def test_default_components_on_reordered_paper(self):
+        row = read_rows(EXAMPLE / "robustness_inputs.example.jsonl")[0]
+        body = {key: value for key, value in PREDICTION.items() if key != "instance_id"}
+        requests = []
+
+        def transport(request, timeout):
+            payload = json.loads(json.loads(request.data)["messages"][1]["content"])
+            requests.append(payload)
+            response = dict(body)
+            if "draft" in payload:
+                response["decision_reason"] = "The table confirms the accuracy."
+            return json.dumps({"choices": [{"message": {"content": json.dumps(response)}}]}).encode()
+
+        client = LLMClient(api_key="test", transport=transport)
+        source = self.directory / "reordered.jsonl"
+        source.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        with patch("src.llm_client.create_client", return_value=client), patch.dict("os.environ", {}, clear=True):
+            for method in ("agent", "baseline"):
+                self.assertEqual(main(["--method", method, "--input", str(source),
+                                       "--output", str(self.out), "--log-dir", str(self.directory)],
+                                      root=ROOT), 0)
+                result, = read_rows(self.out)
+                self.assertEqual(result["instance_id"], row["instance_id"])
+                self.assertEqual(result["predicted_eids"], body["predicted_eids"])
+        verify, review, baseline = requests
+        self.assertIn("b003", [block["bid"] for block in verify["ranked_article_blocks"]])
+        self.assertEqual(review["article_blocks"], verify["ranked_article_blocks"])
+        self.assertEqual([block["bid"] for block in baseline["paper"]["blocks"]],
+                         ["b006", "b005", "b004", "b003", "b002", "b001"])
+        self.assertTrue(all("source_location" not in request["claim"] for request in requests))
 
     def test_self_check_api_failure_preserves_draft_without_prediction(self):
         self.client.failure = TimeoutError("provider timeout")
