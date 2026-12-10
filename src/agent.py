@@ -68,7 +68,10 @@ def _verify(claim, candidates, client, verify, instance_id):
 
 
 def _baseline(claim, paper, client, baseline, instance_id, bids):
-    return _prediction(baseline(claim, paper, client), instance_id, bids)
+    result = baseline(claim, paper, client)
+    submitted_blocks = getattr(result, "submitted_blocks", None)
+    prediction = getattr(result, "prediction", result)
+    return _prediction(prediction, instance_id, bids), submitted_blocks
 
 
 def run_claim(record, method, root: Path, components: Components, client, emit):
@@ -79,7 +82,12 @@ def run_claim(record, method, root: Path, components: Components, client, emit):
     claim = {key: value for key, value in record["claim"].items() if key in {"text", "scope"}}
     paper, blocks = step("load_paper", _load_article, record, root, components.load_paper)
     if method == "baseline":
-        return step("baseline", _baseline, claim, paper, client, components.baseline, instance_id, blocks)
+        prediction, submitted_blocks = step("baseline", _baseline, claim, paper, client,
+                                            components.baseline, instance_id, blocks)
+        if submitted_blocks is not None:
+            emit({"instance_id": instance_id, "stage": "baseline_input",
+                  "submitted_blocks": list(submitted_blocks)})
+        return prediction
     if method != "agent":
         raise ValueError(f"Unsupported method: {method}")
 

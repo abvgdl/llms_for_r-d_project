@@ -5,6 +5,7 @@ import unittest
 
 from run import main
 from src.agent import Components
+from src.baseline import run_baseline
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,29 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.invoke("baseline"), 0)
         self.assertEqual(read_rows(self.out), [PREDICTION])
         self.assertFalse(self.client.calls)
+
+    def test_baseline_logs_full_input_separately_from_prediction(self):
+        class BaselineClient:
+            def __init__(self):
+                self.calls = []
+
+            def complete_json(inner, *, system_prompt, user_prompt):
+                inner.calls.append((system_prompt, json.loads(user_prompt)))
+                return {key: value for key, value in PREDICTION.items() if key != "instance_id"}
+
+        client = BaselineClient()
+        self.components = Components(
+            load_paper=lambda path: json.loads(path.read_text(encoding="utf-8")),
+            make_client=lambda: client,
+            baseline=run_baseline,
+        )
+        self.assertEqual(self.invoke("baseline"), 0)
+        self.assertEqual(len(client.calls), 1)
+        event, = read_rows(self.directory / "baseline-result.trace.jsonl")
+        self.assertEqual(event["stage"], "baseline_input")
+        self.assertEqual(event["submitted_blocks"], client.calls[0][1]["paper"]["blocks"])
+        prediction, = read_rows(self.out)
+        self.assertNotIn("submitted_blocks", prediction)
 
     def test_self_check_api_failure_preserves_draft_without_prediction(self):
         self.client.failure = TimeoutError("provider timeout")
