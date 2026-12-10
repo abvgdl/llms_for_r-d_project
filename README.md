@@ -41,11 +41,31 @@
 python -m pip install -r requirements.txt
 python run.py --method baseline --input data/submission/inputs.jsonl --output outputs/llm_raw.jsonl
 python run.py --method agent --input data/submission/inputs.jsonl --output outputs/agent_raw.jsonl
-python scripts/validate.py --kind input --path data/submission/inputs.jsonl
-python scripts/check_submission.py --data-dir data/submission
-python scripts/score.py --gold data/submission/final_annotations.jsonl --pred data/submission/agent_raw.jsonl
+python scripts/score.py --gold data/submission/final_annotations.jsonl --pred outputs/agent_raw.jsonl
 ```
 
 Эти команды **не будут работать до написания соответствующего Python-кода**.
+
+### Оценка
+
+```bash
+python scripts/score.py --gold data/submission/final_annotations.jsonl --baseline outputs/llm_raw.jsonl --before logs/agent-agent_raw.before.jsonl --after outputs/agent_raw.jsonl --baseline-errors logs/baseline-llm_raw.errors.jsonl --after-errors logs/agent-agent_raw.errors.jsonl
+python scripts/score.py --gold data/submission/final_annotations.jsonl --after outputs/agent_raw.jsonl --manifest data/robustness/manifest.jsonl --variants data/robustness/predictions.jsonl
+```
+
+Метрики по evidence считаются по всем ссылкам (micro precision и micro recall).
+Знаменатель recall включает ссылки из всей итоговой разметки, в том числе для сбоев и
+пропущенных запусков. Отдельно выводятся accuracy среди успешных прогнозов и accuracy
+по всему ожидаемому набору. При нулевом знаменателе значение метрики равно `null`.
+Сравнение self-check использует только случаи с валидными прогнозами на обоих этапах
+и показывает исключённые ID. Сравнение устойчивости использует пары с двумя валидными
+ответами и выводит отсутствующие пары отдельно. Технические журналы позволяют отличить
+сбой запуска от отсутствующей строки при подсчёте покрытия.
+
+Синтетический пример оценки с преобразованиями:
+
+```bash
+python scripts/score.py --gold data/examples/final_annotations.jsonl --baseline data/examples/llm_raw.jsonl --after data/examples/agent_raw.jsonl --manifest data/examples/robustness_manifest_complete.example.jsonl --variants data/examples/robustness_predictions.example.jsonl
+```
 
 Не коммитьте API-ключи, секреты и полные тексты статей без права на распространение.
