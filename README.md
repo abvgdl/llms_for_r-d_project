@@ -1,6 +1,6 @@
 # SciAudit Student — шаблон для разметки научных статей
 
-Этот репозиторий содержит **структуру файлов, JSON-схемы и синтетические примеры**, но **не содержит готового кода**. Все `.py` (включая `run.py` и `scripts/*.py`) специально созданы пустыми. Реализация — ваша задача.
+В репозитории есть структура проекта, JSON-схемы, синтетические примеры, оркестрация агента и CLI участника 3.
 
 ## Задача
 
@@ -21,7 +21,7 @@
 - `reports/report.md`, `reports/contributions.md` — исследовательский отчёт и личный вклад участников.
 - `tests/` — собственные тесты команды.
 
-Все эти файлы сейчас **пустые**. Команды запуска в следующем разделе — **контракт, который нужно реализовать**, а не уже работающая программа.
+Интерфейс компонентов и состояние интеграции описаны ниже.
 
 ## Формат данных
 
@@ -35,12 +35,12 @@
 
 В `data/examples/` лежат синтетические (вымышленные) данные: статья, вход, ручная разметка, ответы моделей, их исправления, финальная разметка и иллюстрация проверки устойчивости. Все файлы в `data/submission/` и `data/robustness/` пока **пусты**, чтобы вы их заполняли сами.
 
-## Ожидаемые команды запуска (реализуют студенты)
+## Команды запуска
 
 ```bash
 python -m pip install -r requirements.txt
-python run.py --method baseline --input data/submission/inputs.jsonl --output data/submission/llm_raw.jsonl
-python run.py --method agent --input data/submission/inputs.jsonl --output data/submission/agent_raw.jsonl
+python run.py --method baseline --input data/submission/inputs.jsonl --output outputs/llm_raw.jsonl
+python run.py --method agent --input data/submission/inputs.jsonl --output outputs/agent_raw.jsonl
 python scripts/validate.py --kind input --path data/submission/inputs.jsonl
 python scripts/check_submission.py --data-dir data/submission
 python scripts/score.py --gold data/submission/final_annotations.jsonl --pred data/submission/agent_raw.jsonl
