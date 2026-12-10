@@ -1,4 +1,4 @@
-# SciAudit Student — шаблон для разметки научных статей
+# SciAudit — проверка утверждений по научным статьям
 
 SciAudit загружает статью, находит доказательства через BM25 и проверяет утверждение с помощью LLM. Общий CLI запускает агента с self-check или однопроходный baseline.
 
@@ -21,7 +21,12 @@ SciAudit загружает статью, находит доказательс�
 - `reports/report.md`, `reports/contributions.md` — исследовательский отчёт и личный вклад участников.
 - `tests/` — собственные тесты команды.
 
-Источник и воспроизводимая подготовка [статьи № 50](docs/participant-1.md) описаны отдельно.
+## Материалы проекта
+
+- [Исследовательский отчёт](reports/report.md) — результаты на 18 утверждениях из трёх статей, контрольная оценка на LoCoMo и ручное сравнение на шести утверждениях статьи № 50.
+- [Устойчивость](reports/robustness.md) — 16 вариантов входа и результаты сверки перефразирований.
+- [Вклад участников](reports/contributions.md) — распределение задач и перекрёстной проверки.
+- [Источники](reports/report.md#литература) и [подготовка статьи № 50](docs/participant-1.md).
 
 ## Формат данных
 
@@ -33,7 +38,7 @@ SciAudit загружает статью, находит доказательс�
 
 Формат `.jsonl`: один JSON-объект в одной строке, UTF-8. Все строки, относящиеся к одному утверждению, имеют один `instance_id`. `article_path` указывает на путь от корня проекта. Для реальных статей заполните `data/papers/`, а материалы для сдачи — `data/submission/`. Не копируйте синтетические примеры как реальные результаты.
 
-В `data/examples/` лежат синтетические (вымышленные) данные: статья, вход, ручная разметка, ответы моделей, их исправления, финальная разметка и иллюстрация проверки устойчивости. Все файлы в `data/submission/` и `data/robustness/` пока **пусты**, чтобы вы их заполняли сами.
+В `data/submission/` сохранены реальные входы, разметка, рецензии и ответы моделей. В `data/robustness/` лежат входы, манифест, копии статей с изменённым оформлением и прогнозы для проверки устойчивости. В `data/examples/` сохранены синтетические примеры формата.
 
 ## Команды запуска
 
@@ -44,24 +49,31 @@ python run.py --method agent --input data/submission/inputs.jsonl --output outpu
 python scripts/score.py --gold data/submission/final_annotations.jsonl --pred outputs/agent_raw.jsonl
 ```
 
-Для запуска на реальных данных заполните `data/submission/inputs.jsonl` и задайте `LLM_API_KEY` в окружении. На синтетическом примере используйте `data/examples/inputs.jsonl` в качестве входа.
+Для повторного прогона используйте готовый `data/submission/inputs.jsonl` и задайте `LLM_API_KEY` в окружении. На синтетическом примере используйте `data/examples/inputs.jsonl` в качестве входа.
 
 Для проверки данных перед сдачей:
 
 ```bash
 python scripts/validate.py --kind paper --path data/papers/2025.emnlp-main.1006.json
-python scripts/validate.py --kind prediction --path outputs/agent_raw.jsonl --inputs data/submission/inputs.jsonl
+python scripts/validate.py --kind prediction --path data/submission/agent_raw.jsonl --inputs data/submission/inputs.jsonl
 python scripts/check_submission.py --data-dir data/submission
 ```
 
 При оценке метрик `score.py` проверяет ссылки эталонной разметки по статьям из
 `inputs.jsonl` рядом с файлом `--gold`. Для другого расположения передайте `--inputs PATH`.
 
-### Оценка
+### Оценка сохранённых результатов
+
+Пересчёт итоговых метрик использует сохранённые ответы. API-ключ для этого не требуется.
 
 ```bash
-python scripts/score.py --gold data/submission/final_annotations.jsonl --baseline outputs/llm_raw.jsonl --before logs/agent-agent_raw.before.jsonl --after outputs/agent_raw.jsonl --baseline-errors logs/baseline-llm_raw.errors.jsonl --after-errors logs/agent-agent_raw.errors.jsonl
-python scripts/score.py --gold data/submission/final_annotations.jsonl --after outputs/agent_raw.jsonl --manifest data/robustness/manifest.jsonl --variants data/robustness/predictions.jsonl
+python3 scripts/score.py \
+  --gold data/submission/final_annotations.jsonl \
+  --baseline data/submission/llm_raw.jsonl \
+  --before logs/agent-resume-ihy3pvid/agent-agent_raw.before.jsonl \
+  --after data/submission/agent_raw.jsonl \
+  --manifest data/robustness/manifest.jsonl \
+  --variants data/robustness/predictions.jsonl
 ```
 
 Метрики по evidence считаются по всем ссылкам (micro precision и micro recall).
