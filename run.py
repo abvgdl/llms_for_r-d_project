@@ -58,6 +58,8 @@ def _write(handle, record):
 def _batch(args, components, root, output, traces, errors, before):
     try:
         rows = step("input", list, _input_rows(args.input))
+        if not rows:
+            raise PipelineFailure("input", ValueError(f"{args.input}: no input records"))
     except PipelineFailure as exc:
         _write(errors, {"instance_id": None, "stage": exc.stage,
                         "error_type": exc.error_type, "reason": str(exc)})
@@ -65,13 +67,12 @@ def _batch(args, components, root, output, traces, errors, before):
     counts = Counter(_instance_id(record) for _, record, _ in rows)
     configuration_error = None
     client = None
-    if rows:
-        try:
-            if components is None:
-                components = step("components", _components, args.method, args.components)
-            client = step("client", components.make_client)
-        except PipelineFailure as exc:
-            configuration_error = exc
+    try:
+        if components is None:
+            components = step("components", _components, args.method, args.components)
+        client = step("client", components.make_client)
+    except PipelineFailure as exc:
+        configuration_error = exc
 
     def emit(event):
         _write(traces, event)

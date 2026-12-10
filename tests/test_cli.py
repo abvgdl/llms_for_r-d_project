@@ -136,6 +136,15 @@ class CliTest(unittest.TestCase):
         self.assertEqual((error["instance_id"], error["stage"], error["error_type"]),
                          ("demo_01", "self_check", "TimeoutError"))
 
+    def test_empty_inputs_fail_with_diagnostic(self):
+        source = self.directory / "empty.jsonl"
+        source.write_text("\n  \n", encoding="utf-8")
+        self.assertEqual(self.invoke("agent", source), 1)
+        self.assertEqual(read_rows(self.out), [])
+        error, = read_rows(self.directory / "agent-result.errors.jsonl")
+        self.assertEqual(error["stage"], "input")
+        self.assertIn("no input records", error["reason"])
+
     def test_read_error_and_duplicate_inputs(self):
         row, = read_rows(EXAMPLE / "inputs.jsonl")
         broken = {**row, "instance_id": "missing", "article_path": "data/examples/missing.json"}

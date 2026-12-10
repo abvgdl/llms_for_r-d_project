@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from src.paper_loader import PaperFormatError, get_block, load_paper
-from src.retrieval import retrieve
+from src.retrieval import _tokens, retrieve
 
 ARTICLE = Path(__file__).resolve().parents[1] / "data/papers/2025.emnlp-main.1006.json"
 DEV = {
@@ -76,6 +76,10 @@ class RetrievalTest(unittest.TestCase):
                 original = get_block(DEV, candidate["bid"])
                 self.assertEqual({key: candidate[key] for key in original}, original)
                 self.assertGreater(candidate["score"], 0)
+
+    def test_decimal_comma_before_sentence_ending(self):
+        self.assertEqual(list(_tokens("accuracy 0,9626.")), list(_tokens("accuracy 0.9626.")))
+        self.assertIn("gpt-4.1", list(_tokens("GPT-4.1.")))
 
     def test_candidate_limit_and_ties(self):
         self.assertEqual(retrieve("reliability diagrams", DEV, 1)[0]["bid"], "b004")

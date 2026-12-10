@@ -5,7 +5,7 @@ import math
 import re
 import unicodedata
 
-TOKEN = re.compile(r"-?\d+(?:[.,]\d+)?\s*%|-?\d+[.,]\d+(?![\w.-])|-\d+\b|[^\W_]+(?:[.\-][^\W_]+)*", re.UNICODE)
+TOKEN = re.compile(r"-?\d+(?:[.,]\d+)?\s*%|-?\d+[.,]\d+(?![\w-]|\.\w)|-\d+\b|[^\W_]+(?:[.\-][^\W_]+)*", re.UNICODE)
 NUMBER = re.compile(r"(-?)(\d+)(?:[.,](\d+))?(%)?\Z")
 DASHES = str.maketrans({"‐": "-", "‑": "-", "–": "-", "−": "-"})
 

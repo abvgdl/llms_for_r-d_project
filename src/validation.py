@@ -31,6 +31,12 @@ def validate_paper(paper, paper_id=None):
     return blocks
 
 
+def validate_evidence_ids(eids, bids):
+    unknown = set(eids).difference(bids)
+    if unknown:
+        raise ValidationError(f"Unknown or unavailable evidence bid(s): {', '.join(sorted(unknown))}")
+
+
 def validate_prediction(prediction, instance_id=None, bids=None):
     validate_record("prediction", prediction)
     if not math.isfinite(prediction["confidence"]):
@@ -38,6 +44,4 @@ def validate_prediction(prediction, instance_id=None, bids=None):
     if instance_id is not None and prediction["instance_id"] != instance_id:
         raise ValidationError(f"Prediction instance_id must equal {instance_id!r}")
     if bids is not None:
-        unknown = set(prediction["predicted_eids"]).difference(bids)
-        if unknown:
-            raise ValidationError(f"Unknown or unavailable evidence bid(s): {', '.join(sorted(unknown))}")
+        validate_evidence_ids(prediction["predicted_eids"], bids)

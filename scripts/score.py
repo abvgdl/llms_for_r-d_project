@@ -12,7 +12,8 @@ from jsonschema.exceptions import ValidationError
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.validation import validate_prediction, validate_record
+from scripts.validate import read_inputs
+from src.validation import validate_evidence_ids, validate_prediction, validate_record
 
 
 @dataclass
@@ -39,7 +40,7 @@ def instance_id(record):
     return value if isinstance(value, str) and value else None
 
 
-def read_gold(path):
+def read_gold(path, evidence):
     records = {}
     for line, record, error in read_jsonl(path):
         try:
@@ -51,6 +52,9 @@ def read_gold(path):
             key = record["instance_id"]
             if key in records:
                 raise ValueError(f"Duplicate gold instance_id: {key}")
+            if key not in evidence:
+                raise ValueError(f"Unknown gold instance_id: {key}")
+            validate_evidence_ids(record["supporting_eids"], evidence[key])
         except (ValueError, ValidationError) as exc:
             raise ValueError(f"{path}:{line}: {exc}") from exc
         records[key] = record
@@ -213,6 +217,7 @@ def robustness(manifest, gold, originals, variants):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gold", type=Path, required=True)
+    parser.add_argument("--inputs", type=Path, help="Claim inputs (default: inputs.jsonl next to --gold)")
     parser.add_argument("--pred", "--after", dest="after", type=Path, help="Final agent predictions")
     parser.add_argument("--before", type=Path, help="Predictions before self-check")
     parser.add_argument("--baseline", type=Path, help="Ordinary LLM predictions")
@@ -226,7 +231,8 @@ def main(argv=None):
     if bool(args.manifest) != bool(args.variants) or (args.manifest and not args.after):
         parser.error("Robustness requires --manifest, --variants, and --after")
     try:
-        gold = read_gold(args.gold)
+        _, evidence = read_inputs(args.inputs or args.gold.with_name("inputs.jsonl"))
+        gold = read_gold(args.gold, evidence)
         results = {}
         runs = {}
         for name in ("baseline", "before", "after"):

@@ -16,7 +16,7 @@ SciAudit загружает статью, находит доказательс�
 - `src/agent.py` — отдельные этапы retrieval → verdict → self-check с сохранением промежуточных результатов.
 - `src/validation.py` — контроль формата данных и существования ссылок на блоки `bid`.
 - `run.py` — единый CLI-запуск baseline/agent.
-- `scripts/score.py` — сравнение метрик. Проверка схем и ссылок работает внутри CLI. Отдельные скрипты `scripts/validate.py` и `scripts/check_submission.py` пока пусты.
+- `scripts/validate.py` проверяет файлы и ссылки на блоки, `scripts/check_submission.py` проверяет комплектность JSONL, `scripts/score.py` сравнивает метрики.
 - `requirements.txt` — зависимости ваших реализаций.
 - `reports/report.md`, `reports/contributions.md` — исследовательский отчёт и личный вклад участников.
 - `tests/` — собственные тесты команды.
@@ -45,6 +45,17 @@ python scripts/score.py --gold data/submission/final_annotations.jsonl --pred ou
 ```
 
 Для запуска на реальных данных заполните `data/submission/inputs.jsonl` и задайте `LLM_API_KEY` в окружении. На синтетическом примере используйте `data/examples/inputs.jsonl` в качестве входа.
+
+Для проверки данных перед сдачей:
+
+```bash
+python scripts/validate.py --kind paper --path data/papers/2025.emnlp-main.1006.json
+python scripts/validate.py --kind prediction --path outputs/agent_raw.jsonl --inputs data/submission/inputs.jsonl
+python scripts/check_submission.py --data-dir data/submission
+```
+
+При оценке метрик `score.py` проверяет ссылки эталонной разметки по статьям из
+`inputs.jsonl` рядом с файлом `--gold`. Для другого расположения передайте `--inputs PATH`.
 
 ### Оценка
 
