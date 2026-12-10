@@ -69,3 +69,34 @@ python scripts/score.py --gold data/examples/final_annotations.jsonl --baseline 
 ```
 
 Не коммитьте API-ключи, секреты и полные тексты статей без права на распространение.
+
+## Клиент LLM и границы модулей
+
+Общий клиент находится в `src/llm_client.py`. Он принимает `system_prompt` и
+`user_prompt` через `complete_json(...)` и возвращает разобранный JSON-ответ модели.
+Поддерживаются OpenAI-совместимые chat-completions API. Настройки берутся из
+переменных окружения: `LLM_MODEL` (по умолчанию `gpt-4o-mini`), `LLM_BASE_URL`
+(по умолчанию `https://api.openai.com/v1`), `LLM_API_KEY` (обязателен для запроса)
+и `LLM_TIMEOUT_SECONDS` (по умолчанию `60`). Ключ передаётся только в HTTP-заголовке;
+клиент не пишет его в логи. Ошибки API (`LLMAPIError`), тайм-аут (`LLMTimeoutError`)
+и некорректный JSON ответа модели (`json.JSONDecodeError`) различимы и доходят до
+вызывающего кода. Транспорт можно заменить аргументом `transport` в тестах.
+
+`src.verification.verify(claim, candidates, client)` принимает утверждение с полем
+`text` и ранжированный список блоков с уникальными `bid` и исходным `text`; делает один
+вызов `client.complete_json` и возвращает поля прогноза без `instance_id`. Оркестратор
+добавляет `instance_id` и проверяет результат по `schemas/prediction.schema.json`, в том
+числе проверяет, что `predicted_eids` ссылаются только на переданные `bid`.
+
+`src.baseline.run_baseline(claim, paper, client)` делает один независимый запрос с
+утверждением и всеми упорядоченными блоками полной статьи. Возвращает `BaselineResult`:
+прогноз отдельно от `submitted_blocks`. В CLI переданные блоки сохраняются отдельным
+событием `baseline_input` в `logs/baseline-*.trace.jsonl`; ответ в JSONL остаётся по
+схеме прогноза. `src.baseline.baseline(...)` — адаптер, возвращающий только прогноз.
+На обеих границах ошибки клиента и ошибки формата ответа не маскируются.
+
+Для локальной проверки без API-ключа используйте подставной клиент в тестах:
+
+```bash
+python -m unittest discover -s tests -v
+```
