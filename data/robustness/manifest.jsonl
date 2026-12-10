@@ -1,0 +1,16 @@
+{"source_instance_id": "sciaudit_p50_01", "variant_instance_id": "sciaudit_p50_01__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "sciaudit_p50_01", "variant_instance_id": "sciaudit_p50_01__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "sciaudit_p50_04", "variant_instance_id": "sciaudit_p50_04__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "sciaudit_p50_04", "variant_instance_id": "sciaudit_p50_04__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "sciaudit_p50_06", "variant_instance_id": "sciaudit_p50_06__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "sciaudit_p50_06", "variant_instance_id": "sciaudit_p50_06__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_01", "variant_instance_id": "locomo_01__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_01", "variant_instance_id": "locomo_01__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_03", "variant_instance_id": "locomo_03__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_03", "variant_instance_id": "locomo_03__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_05", "variant_instance_id": "locomo_05__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "locomo_05", "variant_instance_id": "locomo_05__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "hcm_01", "variant_instance_id": "hcm_01__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "hcm_01", "variant_instance_id": "hcm_01__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "hcm_06", "variant_instance_id": "hcm_06__claim_paraphrase", "transformation": "claim_paraphrase", "semantic_equivalence_checked": false, "checked_by": null}
+{"source_instance_id": "hcm_06", "variant_instance_id": "hcm_06__article_format", "transformation": "article_format", "semantic_equivalence_checked": false, "checked_by": null}

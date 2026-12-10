@@ -1,0 +1,1102 @@
+{
+  "paper_id": "ACL2024_747",
+  "title": "Evaluating Very Long-Term Conversational Memory of LLM Agents",
+  "blocks": [
+    {
+      "bid": "b001",
+      "kind": "text",
+      "section": "Front matter",
+      "page": 1,
+      "text": "Proceedings  of  the  62nd  Annual  Meeting  of  the  Association  for  Computational  Linguistics  (V  olume  1:  Long  Papers)  ,  pages  13851–13870\nAugust  11-16,  2024  ©2024  Association  for  Computational  Linguistics\nEvaluating  Very  Long-Term  Conversational  Memory  of  LLM  Agents\nAdyasha  Maharana1  Dong-Ho  Lee2  Sergey  Tulyakov3\nMohit  Bansal1†  Francesco  Barbieri†  Yuwei  Fang3†\nUniversity  of  North  Carolina,  Chapel  Hill1  University  of  Southern  California2  Snap  Inc.3"
+    },
+    {
+      "bid": "b002",
+      "kind": "text",
+      "section": "Abstract",
+      "page": 1,
+      "text": "Abstract\nExisting  works  on  long-term  open-domain  dia-\nlogues  focus  on  evaluating  model  responses\nwithin  contexts  spanning  no  more  than  five\nchat  sessions.  Despite  advancements  in  long-\ncontext  large  language  models  (LLMs)  and\nretrieval  augmented  generation  (RAG)  tech-\nniques,  their  efficacy  in  very  long-term  dia-\nlogues  remains  unexplored.  To  address  this\nresearch  gap,  we  introduce  a  machine-human\npipeline  to  generate  high-quality,  very  long-\nterm  dialogues  by  leveraging  LLM-based  agent\narchitectures  and  grounding  their  dialogues  on\npersonas  and  temporal  event  graphs.  Moreover,\nwe  equip  each  agent  with  the  capability  of  shar-\ning  and  reacting  to  images.  The  generated  con-\nversations  are  verified  and  edited  by  human  an-\nnotators  for  long-range  consistency  and  ground-\ning  to  the  event  graphs.  Using  this  pipeline,  we\ncollect  LOCOMO,  a  dataset  of  very  long-term"
+    },
+    {
+      "bid": "b003",
+      "kind": "text",
+      "section": "Abstract",
+      "page": 1,
+      "text": "conversations,  each  encompassing  approx.  600\nturns  and  16K  tokens  on  avg.,  over  up  to  32  ses-\nsions.  Based  on  LOCOMO,  we  present  a  com-\nprehensive  evaluation  benchmark  to  measure\nlong-term  memory  in  models,  encompassing\nquestion  answering,  event  summarization,  and\nmulti-modal  dialogue  generation  tasks.  Our  ex-\nperimental  results  indicate  that  LLMs  exhibit\nchallenges  in  understanding  lengthy  conversa-\ntions  and  comprehending  long-range  temporal\nand  causal  dynamics  within  dialogues.  Employ-\ning  strategies  like  long-context  LLMs  or  RAG\ncan  offer  improvements  but  these  models  still\nsubstantially  lag  behind  human  performance.1"
+    },
+    {
+      "bid": "b004",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "1  Introduction\nDespite  recent  advancements  in  dialogue  models\nbased  on  LLMs  for  extended  contexts  (Bertsch\net  al.,  2023;  Xiao  et  al.,  2023),  as  well  as  the  inte-\ngration  of  retrieval  augmented  generation  (RAG)\n1Code  and  data  are  at\nhttps://snap-research.github.io/locomo\n†Equal  advising."
+    },
+    {
+      "bid": "b005",
+      "kind": "caption",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "Figure  1:  An  example  in  LOCOMO.  Dialogs  are",
+      "label": "Figure 1"
+    },
+    {
+      "bid": "b006",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "steered  by  the  speakers’  personas  and  corresponding\nevents  e.g.,  Joanna’s  responses  are  consistent  with  her\npet  allergies.  For  Nate,  the  event  got  a  new  dog  is  fol-\nlowed  by  a  playdate  with  neighbor’s  dog,  showcasing\nlong-term  memory.  Multimodal  dialog  is  enabled  with\nimage-sharing  and  image-response  behaviors.\ntechniques  (Shuster  et  al.,  2021;  Ram  et  al.,  2023;\nShi  et  al.,  2023),  there  is  still  a  need  for  thorough\nevaluation  of  their  efficacy  in  handling  very  long\nconversations.  Indeed,  studies  in  long-term  open-\ndomain  dialogues  have  concentrated  on  assessing\nmodel  responses  within  limited  contexts  e.g.,  ∼1K\ntokens  over  five  chat  sessions  (Xu  et  al.,  2022;  Jang\net  al.,  2023b;  Zhang  et  al.,  2023).  This  long  term\nevaluation  is  crucial  for  refining  engaging  chat-\nbots  capable  of  remembering  key  information  from\npast  interactions,  to  generate  empathetic,  consis-"
+    },
+    {
+      "bid": "b007",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "tent,  and  useful  responses.\n13851"
+    },
+    {
+      "bid": "b008",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "Dataset  Avg.  turns\nper  conv.\nAvg.  sessions\nper  conv.\nAvg.  tokens\nper  conv.\nTime  Interval  Multimodal  Collection\nMPChat  (Ahn  et  al.,  2023)  2.8  1  53.3  -  ✓  Reddit\nMMDialog  (Feng  et  al.,  2022)  4.6  1  72.5  -  ✓  Social  media\nDaily  Dialog  (Li  et  al.,  2017)  7.9  1  114.7  -  ✗  Crowdsourcing\nSODA  (Kim  et  al.,  2023)  7.6  1  122.4  -  ✗  LLM-generated\nMSC  (Xu  et  al.,  2022)  (train;  1-4  sessions)  53.3  4  1,225.9  few  days  ✗  Crowdsourcing\nConversation  Chronicles  (Jang  et  al.,  2023a)  58.5  5  1,054.7  few  hours  -  years  ✗  LLM-generated\nLOCOMO  (ours)  588.2  27.2  16,618.1  few  months  ✓  LLM-gen.  +  crowdsourc."
+    },
+    {
+      "bid": "b009",
+      "kind": "caption",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "Table  1:  Statistics  of  LOCOMO  compared  to  existing  dialog  datasets.  The  average  length  of  a  conversation  in",
+      "label": "Table 1"
+    },
+    {
+      "bid": "b010",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "LOCOMO  is  16x  that  of  MSC  (Xu  et  al.,  2022),  distributed  over  10x  more  turns  and  5x  more  sessions  (on  average)."
+    },
+    {
+      "bid": "b011",
+      "kind": "caption",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "Figure  2:  Overview  of  our  evaluation  framework.  We  propose  three  tasks:  question  answering,  event  summariza-",
+      "label": "Figure 2"
+    },
+    {
+      "bid": "b012",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "tion  and  multimodal  dialog  generation  to  evaluate  models’  comprehension  in  very  long-term  dialogues.\nTo  this  end,  we  present  the  first  study  of  very\nlong-term  open-domain  multi-modal  dialogues,\nclosely  mirroring  real-world  online  interactions,\ncollected  via  a  human-machine  pipeline  where  we\nfirst  use  LLM-based  generative  agents  to  generate\nconversations  and  then  ask  human  annotators  to\nfix  any  long-term  inconsistencies  in  the  conversa-\ntions.  Specifically,  drawing  on  the  understanding\nthat  real-world  conversations  are  a  complex  blend\nof  collective  memories  (Assmann  and  Czaplicka,\n1995;  Hirst  and  Manier,  2008),  individual  view-\npoints  (Hirst  et  al.,  2018),  external  influences  (Hirst\nand  Echterhoff,  2012),  and  the  unique  persona  of\nthe  speakers  (Pruitt  and  Grudin,  2003;  Cooper,\n1999;  Zhou  et  al.,  2020;  Shum  et  al.,  2019),  we  cre-\nate  very  long-term  dialogues  based  on  LLM  agent"
+    },
+    {
+      "bid": "b013",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "with  the  following  features:  (1)  a  unique  persona\n(§3.1);  (2)  a  timeline  of  causally  interlinked  events\nin  their  lives  (§3.2);  and  (3)  reflect  &  response\nmechanism  to  respond  based  on  dialogue  history\n(like  in  Park  et  al.  (2023))  and  image  sharing  &\nimage  reaction  behavior  which  sends  or  reacts  to\nimages  (§3.3).  Finally,  human  annotators  fix  long-\nrange  inconsistencies  in  dialogues,  remove  irrele-\nvant  images,  and  verify  the  grounding  of  dialogs\nto  events  (§3.4).  With  this  pipeline,  we  create  LO-\nCOMO,  a  dataset  of  10  very  long-term  dialogues,\neach  consisting  of  600  turns  and  16K  tokens  on\navg.,  over  up  to  32  sessions  (see  Figure  1,  Table  1).\nConventional  approaches  for  evaluating  conver-\nsational  agents  in  open-domain  dialogues  involves\ndirectly  evaluating  the  agent  response  based  on\npast  dialogue  history.  It  often  employs  lexical\noverlap  (Papineni  et  al.,  2002)  and  semantic  over-"
+    },
+    {
+      "bid": "b014",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "lap  (Zhang  et  al.,  2019)  between  ground  truth  and\nthe  agent  response,  or  consistency  (Ghazarian  et  al.,\n2022),  contradiction  (Nie  et  al.,  2021;  Welleck\net  al.,  2019),  and  empathy  (Zhang  et  al.,  2021a,\n2022)  of  the  agent  response.  However,  these  eval-\nuation  metrics  are  not  well-suited  for  directly  as-\nsessing  the  agent’s  comprehension  of  long-term\ncontexts.  In  this  study,  we  present  a  holistic  eval-\nuation  framework  to  assess  an  agent’s  proficiency\nin  managing  and  responding  within  long-term  con-\ntexts  (see  Figure  2).  First,  agents  need  to  “recall”\npast  context  correctly  to  integrate  relevant  infor-\n13852"
+    },
+    {
+      "bid": "b015",
+      "kind": "table",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "Dataset  Avg.  turns\nper  conv.\nAvg.  sessions\nper  conv.\nAvg.  tokens\nper  conv.\nTime  Interval  Multimodal  Collection\nMPChat  (Ahn  et  al.,  2023)  2.8  1  53.3  -  ✓  Reddit\nMMDialog  (Feng  et  al.,  2022)  4.6  1  72.5  -  ✓  Social  media\nDaily  Dialog  (Li  et  al.,  2017)  7.9  1  114.7  -  ✗  Crowdsourcing\nSODA  (Kim  et  al.,  2023)  7.6  1  122.4  -  ✗  LLM-generated\nMSC  (Xu  et  al.,  2022)  (train;  1-4  sessions)  53.3  4  1,225.9  few  days  ✗  Crowdsourcing\nConversation  Chronicles  (Jang  et  al.,  2023a)  58.5  5  1,054.7  few  hours  -  years  ✗  LLM-generated\nLOCOMO  (ours)  588.2  27.2  16,618.1  few  months  ✓  LLM-gen.  +  crowdsourc.\nTable  1:  Statistics  of  LOCOMO  compared  to  existing  dialog  datasets.  The  average  length  of  a  conversation  in",
+      "label": "Table 1"
+    },
+    {
+      "bid": "b016",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 3,
+      "text": "mation  into  future  responses.  We  present  a  direct\nexamination  of  their  memory  via  a  question  answer-\ning  (QA)  task  (§4.1).  We  classify  questions  into\nfive  distinct  reasoning  types  to  evaluate  memory\nfrom  multiple  perspectives:  single-hop,  multi-hop,\ntemporal,  commonsense  or  world  knowledge,  and\nadversarial.  Second,  agents  also  need  to  recog-\nnize  long-range  causal  and  temporal  connections\nin  the  dialogues  to  generate  empathetic  and  rele-\nvant  responses.  We  propose  a  measurement  of  their\ncausal  and  temporal  understanding  with  an  event\ngraph  summarization  task  (§4.2).  In  this  task,  the\nevent  graphs  linked  to  each  LLM  speaker  serve  as\nthe  correct  answers,  and  models  are  tasked  with\nextracting  this  information  from  the  conversation\nhistory.  Third,  conversational  agents  need  to  utilize\nrelevant  context  recalled  from  past  conversations\nto  generate  responses  that  are  consistent  with  the"
+    },
+    {
+      "bid": "b017",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 3,
+      "text": "ongoing  narrative.  We  assess  this  ability  via  the\nmulti-modal  dialog  generation  task  (§4.3).\nWe  present  extensive  experimental  results  on\nthe  LOCOMO  benchmark  using  instruction-based\nLLMs,  long-context  LLMs,  and  RAG  techniques\n(§5).  Our  findings  include:  (1)  Long-context  LLMs\nand  RAG  demonstrate  effectiveness  in  QA  tasks,\nimproving  ‘memory’  capabilities  of  LLMs  (with\nimprovements  ranging  from  12-20%),  but  still  sig-\nnificantly  lag  behind  human  levels  (by  36%),  espe-\ncially  in  temporal  reasoning,  (by  41%);  (2)  long-\ncontext  LLMs  demonstrate  significant  difficulty\nwith  adversarial  questions  in  the  QA  task,  show-\ning  a  performance  that  is  65%  lower  than  the  base\nmodel.  They  are  especially  prone  to  misassign-\ning  dialogs  or  events  to  the  wrong  speaker.  More-\nover,  they  show  poor  performance  on  event  graph\nsummarization,  indicating  that  they  may  grasp  the"
+    },
+    {
+      "bid": "b018",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 3,
+      "text": "factual  elements  within  the  entire  conversation  but\ndo  not  accurately  comprehend  the  context;  and  (3)\nRAG  offers  a  balanced  compromise,  combining  the\naccuracy  of  short-context  LLMs  with  the  extensive\ncomprehension  of  wide-context  LLMs,  and  does\nparticularly  well  when  dialogues  are  transformed\ninto  a  database  of  assertions  (observations)  about\neach  speaker’s  life  and  persona."
+    },
+    {
+      "bid": "b019",
+      "kind": "text",
+      "section": "2 Related Work",
+      "page": 3,
+      "text": "2  Related  Work\nLong-term  Dialogue.  Recent  approaches  in-\nvolve  retrieving  historical  context  from  a  range\nof  previous  dialogues  and  reasoning  over  retrieved\nsegments  in  a  temporal  order  (Lee  et  al.,  2023b;\nLu  et  al.,  2023;  Zhong  et  al.,  2023;  Liang  et  al.,\n2023)  and/or  using  events  to  scaffold  the  dialogues\n(Jang  et  al.,  2023b;  Zhang  et  al.,  2023)  to  enable\nconsistency  in  long-term  conversations.  Some  lim-\nitations  of  such  frameworks  are:  (1)  The  accu-\nracy  of  retrieval  can  be  compromised,  as  the  re-\ntrieval  model  is  generally  trained  on  tasks  focusing\non  semantic  similarity  rather  than  specifically  on\nsuch  dialogues.  Additionally,  real-world  dialogues\noften  feature  co-references  and  missing  content\n(i.e.,  anaphora)  (Anantha  et  al.,  2021),  which  fur-\nther  complicate  the  retrieval  process  (Mallen  et  al.,\n2023;  Gao  et  al.,  2023b;  Liu  et  al.,  2023b);  (2)  Chal-"
+    },
+    {
+      "bid": "b020",
+      "kind": "text",
+      "section": "2 Related Work",
+      "page": 3,
+      "text": "lenges  arise  in  reasoning  over  retrieved  documents,\nespecially  when  the  model  struggles  to  identify\nthe  correct  context  among  the  retrieved  data  (Liu\net  al.,  2023a);  (3)  Reasoning  over  time  intervals\npresents  challenges.  For  example,  the  way  a  sys-\ntem  responds  about  past  events  can  vary  depending\non  the  amount  of  time  that  has  passed  since  the\nlast  conversation  (Zhang  et  al.,  2023;  Jang  et  al.,\n2023b).  Therefore,  it  is  essential  to  have  conversa-\ntions  of  considerable  length,  as  well  as  a  systematic\nevaluation  framework,  to  accurately  assess  the  ef-\nfectiveness  of  approaches  to  long-term  dialogue\ngeneration.  We  design  a  long-term  conversation\ngeneration  pipeline  based  on  retrieval  augmenta-\ntion  and  events  graphs  and  propose  a  framework\nfor  evaluating  long-term  dialog  agents.\nMulti-modal  Dialogue.  Multi-modal  dialogue\nprimarily  consists  of  two  types  of  tasks:  image-"
+    },
+    {
+      "bid": "b021",
+      "kind": "text",
+      "section": "2 Related Work",
+      "page": 3,
+      "text": "grounded  dialogue  and  image-sharing  dialogue.\nThe  image-grounded  dialogue  task  is  centered\naround  responding  to  questions  (Antol  et  al.,  2015;\nDas  et  al.,  2017;  Kottur  et  al.,  2019)  or  creat-\ning  natural  conversations  related  to  specific  im-\nages  (Mostafazadeh  et  al.,  2017;  Shuster  et  al.,\n2018;  Meng  et  al.,  2020;  Zheng  et  al.,  2021).  Con-\nversely,  the  image-sharing  dialogue  task  focuses\non  selecting  images  that  semantically  align  with\nthe  provided  dialogue  context  (Zang  et  al.,  2021;\nFeng  et  al.,  2022;  Lee  et  al.,  2023c).  We  use  a\nmethod  from  the  image-sharing  dialogue  task  to\ncreate  multimodal  dialogs  which  are  then  evaluated\nas  an  image-grounded  dialogue  task.\nSynthetic  Evaluation  Benchmark.  Faced  with\na  shortage  of  human-generated  data  and  observing\nthat  LLMs  are  approaching  the  quality  of  human-\nlevel  annotations  (He  et  al.,  2023;  Lee  et  al.,  2023a),"
+    },
+    {
+      "bid": "b022",
+      "kind": "text",
+      "section": "2 Related Work",
+      "page": 3,
+      "text": "there  has  been  a  surge  in  research  drawing  in-\nspiration  from  this  development.  Consequently,\nnumerous  studies  have  started  utilizing  LLMs  to\n13853"
+    },
+    {
+      "bid": "b023",
+      "kind": "text",
+      "section": "2 Related Work",
+      "page": 4,
+      "text": "augment  or  synthesize  large-scale  dialogue  bench-\nmarks  for  assessing  responses  in  everyday  social  in-\nteractions  (Kim  et  al.,  2023),  examining  responses\nin  multi-modal  environment  (Feng  et  al.,  2022),\nand  evaluating  responses  that  align  with  specific\npersona  (Jandaghi  et  al.,  2023).  We  leverage  LLMs\nto  create  data  but  ensure  its  high  quality  with  hu-\nman  verification  and  editing."
+    },
+    {
+      "bid": "b024",
+      "kind": "text",
+      "section": "3 Generative Pipeline for L OCOMO",
+      "page": 4,
+      "text": "3  Generative  Pipeline  for  L  OCOMO\nAn  overview  of  our  generative  pipeline  for  LO-\nCOMO  is  shown  in  Figure  3.  We  create  two  virtual\nagents,  named  L1  and  L2,  each  initialized  with  a\nLLM  M  (i.e.,  gpt-3.5-turbo).  To  start,  unique\npersona  statements  p  are  assigned  to  each  agent  Li,\nensuring  the  integration  of  distinct  personalities\ninto  their  dialogues  (§3.1).  To  mirror  real-life  ex-\nperiences,  we  create  a  temporal  event  graph  G  for\neach  agent,  which  illustrates  a  realistic  sequence\nof  life  events  (§3.2).  The  LLM  agent  architec-\nture  (Park  et  al.,  2023)  is  utilized  for  each  agent  Li,\nenabling  them  to  effectively  memorize  and  reflect\nconversation  history  into  ongoing  dialogues  (§3.3).\nFurther,  each  agent  Li  can  share  coherent  images,\nthereby  enhancing  the  multi-modal  dialogue  aspect.\nFinally,  human  annotators  are  tasked  with  manually\nfiltering  and  refining  the  generated  data  (§3.4)."
+    },
+    {
+      "bid": "b025",
+      "kind": "text",
+      "section": "3.1 Persona",
+      "page": 4,
+      "text": "3.1  Persona\nWe  select  an  initial  persona  statement  pc  from  the\nMSC  dataset  (Xu  et  al.,  2022),  encompassing  4\nto  5  sentences,  and  employ  gpt-3.5-turbo  as  M\nto  expand  these  into  full  persona  statement  p  (See\nexamples  and  prompt  details  in  Appendix  A.1).\nThe  generated  statements  typically  include  details\nabout  one  or  more  of  the  following  elements  (Gao\net  al.,  2023a):  objectives,  past  experiences,  daily\nhabits,  and  interpersonal  relationships,  as  well  as\nname,  age,  and  gender  of  the  individual."
+    },
+    {
+      "bid": "b026",
+      "kind": "text",
+      "section": "3.2 Temporal Event Graph",
+      "page": 4,
+      "text": "3.2  Temporal  Event  Graph\nTo  utilize  the  real-life  experiences  of  each  agent\nin  the  conversation,  we  construct  a  temporal  event\ngraph,  labeled  as  G,  for  each  agent.  This  graph  G,\nconsisting  of  events  ei,  is  produced  by  applying\nthe  condition  of  M  (i.e.,  text-davinci-003)  on\na  designated  persona  p.  Each  event  ei  is  associated\nwith  a  date  of  occurrence  ti.  G  includes  causal\nconnections  l  =  (ei,  ej)  that  illustrate  the  causal\nrelationships  among  events  ei  ∈  Gand  reflect  a\nnatural  succession  of  events  in  an  individual’s  life.\nFor  each  G,  we  create  up  to  25  events,  spread  across\na  time  frame  of  6  to  12  months,  in  an  iterative\nprocess  that  balances  between  inference  time  and\nthe  coherence  of  temporal  and  causal  connections\nin  the  timeline.  Initially,  a  small  batch  of  k  =  3\nevents  is  generated,  which  is  then  used  iteratively\nas  input  prompt  to  create  the  subsequent  batch  of  k"
+    },
+    {
+      "bid": "b027",
+      "kind": "text",
+      "section": "3.2 Temporal Event Graph",
+      "page": 4,
+      "text": "events.  See  details  in  Appendix  A.2."
+    },
+    {
+      "bid": "b028",
+      "kind": "text",
+      "section": "3.3 Virtual Agent Architecture",
+      "page": 4,
+      "text": "3.3  Virtual  Agent  Architecture\nEvery  agent  Li  incorporates  modules  from  gener-\native  agent  architecture  (Park  et  al.,  2023).  The\nagent  has  two  functions:  (1)  reflect  &  respond;  and\n(2)  image  sharing  &  image  reaction.  The  agent  is\nasked  to  primarily  use  the  reflect  &  respond  func-\ntion  while  employing  image  sharing  &  image  reac-\ntion  function  judiciously  and  appropriately  within\nthe  context  of  the  conversation.\nReflect  &  Respond.  The  fundamental  process\nfor  each  agent  to  reflect  and  respond  involves  the\nconcept  of  short-term  and  long-term  memory.  Dur-\ning  inference,  agent  Li  conditions  its  responses\non  both  short  and  long-term  memories,  paralleling\nhow  humans  remember  recent  conversations  while\nalso  recalling  distilled  important  experiences  from\nlong-term  memory.  Following  each  session  k,  each\nagent  is  asked  to  produce  a  summary  wk  that  is\nthen  stored  in  the  short-term  Hs.  This  summary"
+    },
+    {
+      "bid": "b029",
+      "kind": "text",
+      "section": "3.3 Virtual Agent Architecture",
+      "page": 4,
+      "text": "wk  is  generated  by  conditioning  M  on  both  the\nmost  recent  session  conversation  history  hk  and\nthe  preceding  summary  wk−1  ∈  Hl.  For  each  turn\nj  within  session  k,  a  single  turn  of  the  conversa-\ntion  hkj  is  transformed  into  an  observation  okj  and\nthen  stored  in  the  long-term  memory  Hl.  Then,\nagent  Li  generates  a  response  in  session  k  +  1on\nthe  date  tsk+1  by  basing  it  on  the  latest  summary\nwk,  reflections  based  on  the  retrieved  relevant  ob-\nservations  o  ∈  Hs,  the  ongoing  conversation  his-\ntory  in  the  current  session  hk+1  and  persona  state-\nment  p.  Long-term  temporal  narratives  are  induced\nin  the  conversation  by  additionally  conditioning\nthe  agent’s  response  on  the  subset  of  events  in  G\nthat  occur  between  the  last  and  current  session  i.e.\n{e  ∈  G  |tsk  <  tei  <  tsk+1  }.  See  details  in  Ap-\npendix  A.2.1.\nImage  Sharing  &  Image  Reaction.  The  image\nsharing  &  image  reaction  functions  are  integrated"
+    },
+    {
+      "bid": "b030",
+      "kind": "text",
+      "section": "3.3 Virtual Agent Architecture",
+      "page": 4,
+      "text": "to  add  a  multi-modal  dimension  to  the  long-term\ndialogues.2  The  image  sharing  function  is  called\nwhen  the  agent  decides  to  send  an  image.  This\n2Image  captions  are  also  saved  to  long-term  memory.\n13854"
+    },
+    {
+      "bid": "b031",
+      "kind": "caption",
+      "section": "3.3 Virtual Agent Architecture",
+      "page": 5,
+      "text": "Figure  3:  Overview  of  the  generative  pipeline  for  LOCOMO.  Each  LLM  agent  is  assigned  a  distinct  persona  and",
+      "label": "Figure 3"
+    },
+    {
+      "bid": "b032",
+      "kind": "text",
+      "section": "3.3 Virtual Agent Architecture",
+      "page": 5,
+      "text": "a  timeline  of  causally  connected  events  in  their  file.  The  agent  is  equipped  with  a  memory  and  reflection  module  to\nretrieve  relevant  history  for  dialog  generation  and  is  also  enabled  for  image-sharing  and  image-reaction  behaviors\n(left).  The  generated  conversations  are  edited  by  human  annotators  to  maintain  long-range  consistency  (right).\nprocess  includes:  (1)  Generate  a  caption  c  for  the\nintended  image  using  M;  (2)  Convert  the  caption\nc  into  relevant  keywords  w  using  M;  (3)  Use  the\nkeywords  k  to  find  an  image  through  web  search\nW  EB(k)3;  (4)  Share  the  chosen  image.  Con-\nversely,  the  image  reaction  function  is  triggered\nupon  receiving  an  image  from  another  agent  and\nentails:  (1)  Generate  caption  c  for  the  received  im-\nage4;  (2)  Generate  a  reaction  for  the  received  image\nin  response  using  M  (See  Appendix  A.2.1)."
+    },
+    {
+      "bid": "b033",
+      "kind": "text",
+      "section": "3.4 Human Verification & Editing",
+      "page": 5,
+      "text": "3.4  Human  Verification  &  Editing\nIn  the  concluding  phase,  human  annotators  are\ntasked  with  (1)  editing  the  dialogue  to  eliminate\nlong-term  inconsistencies,  (2)  removing  or  sub-\nstituting  irrelevant  images,  and  (3)  verifying  and\nediting  for  alignment  between  event  graphs  and  the\ncontent  of  the  conversations.  Overall,  we  observed\nthat  annotators  edited  nearly  15%  of  the  dialog\nturns  and  removed  or  substituted  approx.  19%  im-\nages  present  in  the  LLM-generated  dataset.  See\nexamples  of  some  edits  in  Appendix  A.3."
+    },
+    {
+      "bid": "b034",
+      "kind": "text",
+      "section": "4 L OCOMO Evaluation Benchmark",
+      "page": 5,
+      "text": "4  L  OCOMO  Evaluation  Benchmark\nBased  on  the  dialogues  generated  in  section  3,  we\nintroduce  an  evaluation  benchmark  (see  Figure  2)\ncomposed  of  three  tasks  to  assess  the  accuracy  of\nlong-term  memory.  See  statistics  of  the  dataset  and\nevaluation  benchmark  in  Table  5  in  the  Appendix."
+    },
+    {
+      "bid": "b035",
+      "kind": "text",
+      "section": "4.1 Question Answering Task",
+      "page": 5,
+      "text": "4.1  Question  Answering  Task\nA  conversational  agent  is  expected  to  possess  a\nmemory  to  remember  previous  dialogues,  reflect-\ning  it  to  create  more  engaging  responses  in  future\nconversations.  For  a  comprehensive  assessment  of\nthis  memory,  we  introduce  a  question-answering\n3https://pypi.org/project/icrawler/\n4We  use  BLIP-2  (Li  et  al.,  2023b)  as  the  captioning  model.\ntask  divided  into  five  distinct  reasoning  categories:\n(1)  Single-hop  questions  require  answers  based  on\na  single  session;  (2)  Multi-hop  questions  require\nsynthesizing  information  from  multiple  different\nsessions;  (3)  Temporal  reasoningquestions  can  be\nanswered  through  temporal  reasoning  and  captur-\ning  time-related  data  cues  within  the  conversation;\n(4)  Open-domain  knowledge  questions  can  be\nanswered  by  integrating  a  speaker’s  provided  infor-\nmation  with  external  knowledge  such  as  common-"
+    },
+    {
+      "bid": "b036",
+      "kind": "text",
+      "section": "4.1 Question Answering Task",
+      "page": 5,
+      "text": "sense  or  world  facts;  (5)  Adversarial  questions  are\ndesigned  to  trick  the  agent  into  providing  wrong\nanswers,  with  the  expectation  that  the  agent  will\ncorrectly  identify  them  as  unanswerable.\nFor  each  category,  we  calculate  the  F1  score  for\nexact  matches,  following  the  normalization  of  both\nthe  predicted  and  the  actual  ground  truth  answers.\nHowever,  evaluating  long-form  answers  with  au-\ntomated  metrics  often  presents  challenges  (Xu\net  al.,  2023).  LLMs  tend  to  produce  paraphrased\nresponses  in  varied  formats,  complicating  exact\nmatch  evaluation.  To  simplify  evaluation  in  our\ntask,  we  ensure  that  answers  in  our  QA  annota-\ntions  are  directly  taken  from  the  conversations  as\nmuch  as  possible.  We  instruct  the  LLMs  to  repli-\ncate  the  exact  wording  in  the  conversation  when\nfeasible  and  employ  the  F1  partial  match  metric  for\nevaluating  the  predictions.  Each  QA  sample  is  also"
+    },
+    {
+      "bid": "b037",
+      "kind": "text",
+      "section": "4.1 Question Answering Task",
+      "page": 5,
+      "text": "annotated  with  the  turn  IDs  in  the  conversation  logs\nthat  contain  the  answer.  We  report  the  accuracy  of\nretrieving  the  correct  context  for  RAG  models."
+    },
+    {
+      "bid": "b038",
+      "kind": "text",
+      "section": "4.2 Event Summarization Task",
+      "page": 5,
+      "text": "4.2  Event  Summarization  Task\nThe  conversation  is  generated  based  on  a  temporal\nevent  graph  G  which  is  constructed  by  condition-\ning  an  LLM  on  a  persona  statement  p,  reflecting\nthe  chronological  sequence  of  events  in  an  individ-\nual’s  life.  A  conversational  agent  is  expected  to  not\nonly  comprehend  the  causal  connections  and  the\n13855"
+    },
+    {
+      "bid": "b039",
+      "kind": "text",
+      "section": "4.2 Event Summarization Task",
+      "page": 6,
+      "text": "sequence  of  events  in  G  but  also  to  recount  these\nevents  as  required.  To  evaluate  the  agent’s  grasp  of\nevent  dynamics,  we  introduce  the  event  summariza-\ntion  task  which  challenges  the  agent  to  summarize\nthe  events  within  a  designated  timeframe  and  com-\npares  the  agent’s  summary  with  events  in  G.  The\nevents  in  LOCOMO  are  densely  annotated  lists  of\nlife  events  that  are  hard  to  summarize  due  to  tempo-\nral  and  causal  coreferences  present  in  the  dialogues,\nin  contrast  to  existing  summarization  benchmarks\nof  research  papers  (Li  et  al.,  2023a),  movie  scripts\n(Chen  et  al.,  2022),  books  (Kry´sci´nski  et  al.,  2022),\nemails  (Zhang  et  al.,  2021b)  etc.\nTraditional  metrics  like  BLEU  (Papineni  et  al.,\n2002)  and  ROGUE  (Lin,  2004)  focus  on  lexical\nsimilarity  between  the  reference  and  generated\nsummaries,  not  meeting  our  needs  as  we  emphasize\nfactual  accuracy  in  summarization.  In  this  context,"
+    },
+    {
+      "bid": "b040",
+      "kind": "text",
+      "section": "4.2 Event Summarization Task",
+      "page": 6,
+      "text": "we  employ  FactScore  (Min  et  al.,  2023),  a  method\nthat  evaluates  the  factuality  of  generated  text  by  de-\ncomposing  both  the  reference  and  hypothesis  into\natomic  facts.  We  adapt  the  metric  to  measure  (1)\nprecision  of  the  summarized  content  by  counting\nthe  number  of  atomic  facts  within  the  content  that\ncorrespond  with  those  inG;  (2)  recall  of  the  summa-\nrized  content  by  determining  how  comprehensively\nthe  atomic  facts  of  G  are  represented  within  the\ncontent.  We  present  the  F1  score,  derived  from  the\ncalculated  precision  and  recall."
+    },
+    {
+      "bid": "b041",
+      "kind": "text",
+      "section": "4.3 Multi-Modal Dialogue Generation Task",
+      "page": 6,
+      "text": "4.3  Multi-Modal  Dialogue  Generation  Task\nThe  conversations  in  our  dataset  are  anchored  to\nspecific  personas  p  and  corresponding  events  G  tai-\nlored  to  p.  The  topics  in  conversations  evolve  from\nevents  that  were  introduced  in  earlier  dialogues,\nspanning  weeks  or  months.  This  structure  allows\nfor  an  assessment  of  whether  conversational  agents\ncan  sustain  a  coherent  persona  and  a  continuous  nar-\nrative  over  time.  For  example,  if  a  speaker  recently\nhad  an  injury,  the  next  conversations  would  likely\nfocus  on  them  recuperating,  rather  than  engaging\nin  adventurous  activities.  We  assess  such  con-\nsistency  by  measuring  how  closely  the  predicted\nmulti-modal  dialogues  align  with  the  ground  truth\nmulti-modal  dialogues  in  our  dataset,  quantifying\nthis  alignment  through  MMRelevance  (Feng  et  al.,\n2022),  in  addition  to  other  NLG  metrics."
+    },
+    {
+      "bid": "b042",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 6,
+      "text": "5  Experimental  Setup\nFor  the  question-answering  and  event  summariza-\ntion  tasks,  we  replace  images  in  LOCOMO  with\ntheir  captions  (Li  et  al.,  2023b),  and  use  state-of-\nart  LLMs  to  reason  over  text-only  dialogues  inter-\nleaved  with  image  captions.  We  use  images  directly\nfor  the  multimodal  dialog  generation  task  only.  See\nadditional  details  in  Appendix  C.\nQuestion  Answering.  We  evaluate  three  types\nof  models:  (1)  Base  LLMs  operating  with  con-\nstrained  context  lengths  where  earlier  dialogues  are\nomitted  i.e.,  Mistral-7B-Instruct-v0.2  (Jiang\net  al.,  2023),  Llama-2-70b-chat  (Touvron\net  al.,  2023),  and  Llama-3-70B-Instruct5;  (2)\nLong-context  LLMs  with  an  extended  context\nwindow  i.e.,  gpt-3.5-turbo  6,  gpt-4-turbo  7,\ngemini-1.0-pro  (Team  et  al.,  2023)  and\nclaude-3-sonnet8;  (3)  Retrieval-augmented\nGeneration  (RAG)  involves  retrieving  relevant\ncontext  from  a  database  of  dialog  history,  ob-"
+    },
+    {
+      "bid": "b043",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 6,
+      "text": "servations  (assertions  about  speakers;  see  §3.3,\nFigure  9),  or  session-level  summaries  (see  §3.3,\nFigure  8).  We  employ  DRAGON  (Lin  et  al.,  2023)\nas  retriever  and  gpt-3.5-turbo  as  reader.\nEvent  Summarization.  We  present  experiments\nusing  Base  and  Long-context  setups  from  the\nquestion-answering  task,  but  refrain  from  including\nRAG  since  summarization  requires  a  comprehen-\nsive  understanding  of  the  entire  dialogue,  rather\nthan  just  retrieving  a  specific  portion.  We  imple-\nment  incremental  summarization  i.e.,  iteratively\ncreate  a  summary  of  a  preceding  sessions  and  then\nuse  that  summary  as  a  basis  to  summarize  the  sub-\nsequent  sessions  (Chang  et  al.,  2023).\nMulti-modal  Dialogue  Generation.  We  gener-\nate  50  conversations  using  our  automated  pipeline\n(without  human  filtering;  §3)  for  training  data  and\ntrain  three  versions  of  MiniGPT-5  (Zheng  et  al.,"
+    },
+    {
+      "bid": "b044",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 6,
+      "text": "2023):  (1)  Base  trains  on  prior  dialogue  turns  only;\n(2)  +  summary  trains  on  prior  dialogue  turns  and\na  global  summary  of  the  ongoing  conversation;  (3)\n+  observation  trains  on  prior  dialogue  turns  and\nobservations  retrieved  from  conversation  history.\nEach  run  is  initialized  with  a  MiniGPT-5  check-\npoint  finetuned  on  MMDialog  (Feng  et  al.,  2022).\n5https://llama.meta.com/llama3/\n6https://platform.openai.com/docs/models/gpt-3-5\n7https://platform.openai.com/docs/models/gpt-4-and-gpt-\n4-turbo\n8https://www.anthropic.com/news/claude-3-family\n13856"
+    },
+    {
+      "bid": "b045",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "Category  Model  Context  Length  Answer  Prediction  (F1)\nSingle  Hop  Multi  Hop  Temporal  Open  Domain  Adversarial  Overall\nHuman  Human  -  95.1  85.8  92.6  75.4  89.4  87.9\nBase\nMistral-7B-Instruct-v0.2  8K  19.1  15.1  9.3  8.6  28.9  18.7\nLlama-2-70b-chat  4K  20.8  18.2  15.9  18.8  15.7  18.4\nLlama-3-70B-Instruct  4K  17.0  17.0  12.0  13.0  80.0  30.1\nLong  context\ngpt-3.5-turbo\n4K  23.8  18.0  15.6  20.4  34.8  23.9\n8K  38.5  25.1  22.7  25.9  28.7  31.2\n12K  45.7  32.4  25.5  23.4  21.5  34.0\n16K  52.6  36.7  24.3  24.0  14.8  35.9\ngemini-1.0-pro  1M  62.4  35.3  34.2  19.0  5.2  39.1\nclaude-3-sonnet  200K  70.7  38.1  26.9  52.2  2.5  42.8\ngpt-4-turbo  128K  72.3  51.5  51.4  38.5  15.7  51.6"
+    },
+    {
+      "bid": "b046",
+      "kind": "caption",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "Table  2:  Question  answering  performance  of  Base  and  Long-context  models.  Optimal  performance  is  in  bold.",
+      "label": "Table 2"
+    },
+    {
+      "bid": "b047",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "Results  are  based  on  F1-score  for  answer  prediction;  higher  is  better.\nAnswer  Prediction  (F1  score)  Recall  Accuracy  (R@  k)\nRetrieval  Unit  top-  k  SingleHop  MultiHop  Temporal  OpenDomain  Adver--sarial  Overall  SingleHop  MultiHop  Temporal  OpenDomain  Adver--sarial  Overall\nNone  -  29.9  23.3  17.5  29.5  12.8  22.4  -  -  -  -  -  -\nDialog\n5  53.3  31.2  35.4  25.0  21.5  38.8  68.0  35.4  70.4  33.1  43.9  56.7\n10  56.9  34.6  34.5  23.9  17.5  39.7  77.7  46.6  77.3  40.8  54.7  66.2\n25  59.9  38.7  37.2  25.0  12.8  41.0  87.1  62.5  83.5  52.6  66.3  76.7\n50  60.1  40.6  36.9  22.4  9.9  40.5  91.1  73  89.6  61.7  72.5  82.7\nObservation\n5  54.3  36.3  40.7  26.5  32.5  43.3  67.1  41.4  73.1  35.1  37.7  56.2\n10  54.6  39.2  40.5  24.4  28.5  42.8  70.5  50.9  76.4  37.6  45.1  61.3\n25  54.7  41.2  38.8  25.8  24.7  42.1  74.7  60.6  80.3  49.0  53.5  67.5\n5  54.1  41.6  37.6  24.4  20.4  40.6  76.3  67.8  82.0  55.9  59.5  71.2\nSummary\n2  32.8  22.4  32.9  19.0  25.3  29.0  63.0  33.0  57.7  31.5  65.9  65.9"
+    },
+    {
+      "bid": "b048",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "5  35.1  26.0  37.4  21.2  23.5  30.9  77.0  54.3  72.8  47.6  79.1  72.1\n10  36.0  29.9  37.5  22.2  24.0  32.0  88.7  72.7  84.5  67.3  88.8  84.7"
+    },
+    {
+      "bid": "b049",
+      "kind": "caption",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "Table  3:  Question  answering  performance  of  RAG-based  gpt-3.5-turbo.  Optimal  performance  is  in  bold.",
+      "label": "Table 3"
+    },
+    {
+      "bid": "b050",
+      "kind": "text",
+      "section": "5 Experimental Setup",
+      "page": 7,
+      "text": "Results  are  based  on  F1-score  metric  for  answer  prediction  and  recall@k  for  recall  accuracy;  higher  is  better."
+    },
+    {
+      "bid": "b051",
+      "kind": "text",
+      "section": "6 Experimental Results",
+      "page": 7,
+      "text": "6  Experimental  Results\nWe  evaluate  and  analyze  the  comprehensive  perfor-\nmance  of  all  baseline  methods  for  question  answer-\ning  (§6.1),  event  graph  summarization  (§6.2),  and\nmulti-modal  dialogue  generation  (§6.3)."
+    },
+    {
+      "bid": "b052",
+      "kind": "text",
+      "section": "6.1 Question Answering Task",
+      "page": 7,
+      "text": "6.1  Question  Answering  Task\nTables  2  and  3  present  the  performance  results  for\nthe  question  answering  task.  We  find  that:  (1)\nLLMs  with  limited  context  length  face  chal-\nlenges  in  understanding  extremely  long  conver-\nsations  due  to  truncated  context  windows.  De-\nspite  gpt-4-turbo  emerging  as  the  top-performing\nmodel  with  an  overall  score  of  51.6,  it  notably  lags\nbehind  the  human  benchmark  of  87.9;  (2)  long-\ncontext  LLMs  can  comprehend  longer  narra-\ntives,  yet  they  are  prone  to  generating  hallucina-\ntions.  gpt-4-turbo  outperforms  other  approaches\non  overall  performance,  but  its  performance  on  ad-\nversarial  questions  drops  to  a  mere  15.7%,  as  com-\npared  to  34.8%  using  gpt-3.5-turbo  and  80.0%\nusing  llama-3-chat-70B  with  4K  context  lengths.\nSimilar  trends  are  observed  in  gemini-pro-1.5\nand  claude-sonnet  models  as  well.  The  over-\nall  performance  of  gpt-3.5-turbo  increases  with"
+    },
+    {
+      "bid": "b053",
+      "kind": "text",
+      "section": "6.1 Question Answering Task",
+      "page": 7,
+      "text": "context  length,  mainly  due  to  large  improvements\nin  single-hop  and  multi-hop  scenarios,  yet  the  per-\nformance  on  adversarial  questions  drops  dramat-\nically.  This  indicates  that  LLMs  can  be  easily\nmisled  into  generating  hallucinations  when  they\nare  subjected  to  long  contexts;  (3)  long-context\nLLMs  struggle  to  utilize  the  recalled  context  cor-\nrectly.  The  performance  gap  between  single-hop\nand  multi-hop  question  categories  demonstrates\nthat  LLMs  have  become  reasonably  good  at  ’mem-\norizing’  a  large  context  window,  but  find  it  challeng-\ning  to  perform  complex  reasoning  over  the  recalled\ncontext;  (4)  RAG  is  effective  when  conversations\nare  stored  as  observations.  There  is  a  noticeable\n5%  improvement  with  gpt-3.5-turbo  when  the\ninput  is  top  5  relevant  observations  instead  of  pure\nconversation  logs.  This  improvement  falters  with\nan  increase  in  the  number  of  retrieved  observations,"
+    },
+    {
+      "bid": "b054",
+      "kind": "text",
+      "section": "6.1 Question Answering Task",
+      "page": 7,
+      "text": "suggesting  that  it  is  important  to  reduce  the  signal-\nto-noise  (SNR)  ratio  in  retrieved  contexts  for  mod-\nels  to  utilize  the  context  accurately.  Conversely,\nusing  session  summaries  as  context  does  not  sig-\nnificantly  improve  the  performance  despite  high\nrecall  accuracies9,  likely  due  to  loss  of  information\nduring  the  conversion  of  dialogs  to  summaries.\nThe  interesting  finding  is  that  time  reasoning\nand  open-domain  knowledge  questions  are  the\nmost  challenging  scenarios.  (1)  LLMs  face  chal-\n9For  summary-based  RAG  models,  the  recall  accuracy  is\nbased  on  retrieving  the  summary  of  the  relevant  session(s).\n13857"
+    },
+    {
+      "bid": "b055",
+      "kind": "table",
+      "section": "6.1 Question Answering Task",
+      "page": 7,
+      "text": "Category  Model  Context  Length  Answer  Prediction  (F1)\nSingle  Hop  Multi  Hop  Temporal  Open  Domain  Adversarial  Overall\nHuman  Human  -  95.1  85.8  92.6  75.4  89.4  87.9\nBase\nMistral-7B-Instruct-v0.2  8K  19.1  15.1  9.3  8.6  28.9  18.7\nLlama-2-70b-chat  4K  20.8  18.2  15.9  18.8  15.7  18.4\nLlama-3-70B-Instruct  4K  17.0  17.0  12.0  13.0  80.0  30.1\nLong  context\ngpt-3.5-turbo\n4K  23.8  18.0  15.6  20.4  34.8  23.9\n8K  38.5  25.1  22.7  25.9  28.7  31.2\n12K  45.7  32.4  25.5  23.4  21.5  34.0\n16K  52.6  36.7  24.3  24.0  14.8  35.9\ngemini-1.0-pro  1M  62.4  35.3  34.2  19.0  5.2  39.1\nclaude-3-sonnet  200K  70.7  38.1  26.9  52.2  2.5  42.8\ngpt-4-turbo  128K  72.3  51.5  51.4  38.5  15.7  51.6\nTable  2:  Question  answering  performance  of  Base  and  Long-context  models.  Optimal  performance  is  in  bold.",
+      "label": "Table 2"
+    },
+    {
+      "bid": "b056",
+      "kind": "table",
+      "section": "6.1 Question Answering Task",
+      "page": 7,
+      "text": "Answer  Prediction  (F1  score)  Recall  Accuracy  (R@  k)\nRetrieval  Unit  top-  k  SingleHop  MultiHop  Temporal  OpenDomain  Adver--sarial  Overall  SingleHop  MultiHop  Temporal  OpenDomain  Adver--sarial  Overall\nNone  -  29.9  23.3  17.5  29.5  12.8  22.4  -  -  -  -  -  -\nDialog\n5  53.3  31.2  35.4  25.0  21.5  38.8  68.0  35.4  70.4  33.1  43.9  56.7\n10  56.9  34.6  34.5  23.9  17.5  39.7  77.7  46.6  77.3  40.8  54.7  66.2\n25  59.9  38.7  37.2  25.0  12.8  41.0  87.1  62.5  83.5  52.6  66.3  76.7\n50  60.1  40.6  36.9  22.4  9.9  40.5  91.1  73  89.6  61.7  72.5  82.7\nObservation\n5  54.3  36.3  40.7  26.5  32.5  43.3  67.1  41.4  73.1  35.1  37.7  56.2\n10  54.6  39.2  40.5  24.4  28.5  42.8  70.5  50.9  76.4  37.6  45.1  61.3\n25  54.7  41.2  38.8  25.8  24.7  42.1  74.7  60.6  80.3  49.0  53.5  67.5\n5  54.1  41.6  37.6  24.4  20.4  40.6  76.3  67.8  82.0  55.9  59.5  71.2\nSummary\n2  32.8  22.4  32.9  19.0  25.3  29.0  63.0  33.0  57.7  31.5  65.9  65.9\n5  35.1  26.0  37.4  21.2  23.5  30.9  77.0  54.3  72.8  47.6  79.1  72.1\n10  36.0  29.9  37.5  22.2  24.0  32.0  88.7  72.7  84.5  67.3  88.8  84.7\nTable  3:  Question  answering  performance  of  RAG-based  gpt-3.5-turbo.  Optimal  performance  is  in  bold.",
+      "label": "Table 3"
+    },
+    {
+      "bid": "b057",
+      "kind": "text",
+      "section": "6.1 Question Answering Task",
+      "page": 8,
+      "text": "lenges  in  understanding  time  concepts  within  di-\nalogues,  which  is  consistent  with  findings  from\nother  single-turn-based  benchmarks  focused  on\ntemporal  reasoning  capabilities  for  LLMs  (Wang\nand  Zhao,  2023).  (2)  LLMs  struggle  with  open-\ndomain  knowledge  and  degrade  in  the  RAG  set-\nting.  This  suggests  that  while  certain  open-domain\nknowledge  may  be  embedded  within  the  model’s\nparameters,  introducing  improper  context  from  in-\naccurate  retrieval  can  lead  to  a  decline  in  perfor-\nmance  (Mallen  et  al.,  2023)."
+    },
+    {
+      "bid": "b058",
+      "kind": "text",
+      "section": "6.2 Event Summarization Task",
+      "page": 8,
+      "text": "6.2  Event  Summarization  Task\nTable  4  presents  results  for  the  event  summariza-\ntion  task.  Powerful  long-context  models  record  the\nhighest  performance  on  this  task.  gpt-4-turbo\nleads  to  the  highest  scores  in  terms  of  ROUGE  and\nFactScore  metrics,  followed  by  gemini-1.0-pro\nand  claude-3-sonnet.  The  use  of  incremental\nsummarization  with  Llama-3-70B-Instruct  (4K\ncontext  window)  performs  reasonably  well  com-\npared  to  the  long-context  models,  demonstrating\nonly  a  2.4%  drop  in  ROUGE-L  score.  However,\nthere  is  a  nearly  10%  drop  in  performance  on\nthe  FactScore  metric,  suggesting  that  it  fails  to\ncapture  as  much  information  as  the  long-context\nmodels.  Nonetheless,  there  remains  considerable\nscope  for  improving  performance  on  this  task.  The\nevent  summarization  task  requires  long-range  de-\npendency  to  understand  the  temporal  and  causal\nconnections  between  the  events  discussed  by  the"
+    },
+    {
+      "bid": "b059",
+      "kind": "text",
+      "section": "6.2 Event Summarization Task",
+      "page": 8,
+      "text": "speaker  in  multiple  sessions  (see  Figure  7).  The\nwide  gap  between  the  best-performing  model  and\nthe  upper  bound  on  this  task  suggests  that  long-\ncontext  models  may  not  be  proficient  at  utilizing\ntheir  context  appropriately  ,  which  also  aligns\nwith  similar  findings  in  Li  et  al.  (2023a)  as  well  as\nthe  QA  task  in  LOCOMO.\nFrom  a  manual  analysis  of  predicted  summaries,\nwe  identify  five  broad  categories  of  event  summa-\nrization  errors  made  by  LLMs:  (1)  missing  infor-\nmation  in  events  because  the  model  fails  to  make\ntemporal  and/or  causal  connections  over  a  lengthy\nconversation;  (2)  hallucinations  i.e.,  models  pad\nextra  details  that  are  either  not  present  in  the  con-\nversation  or  are  part  of  a  different  event  in  the  same\nsession;  (3)  errors  from  misunderstanding  of  dia-\nlog  cues  such  as  humor  or  sarcasm  is  a  distinctive\nissue  with  comprehension  of  dialogs;  (4)  inaccurate"
+    },
+    {
+      "bid": "b060",
+      "kind": "text",
+      "section": "6.2 Event Summarization Task",
+      "page": 8,
+      "text": "speaker  attributions;  and  (5)  insignificant  dialogs\nthat  are  wrongly  considered  as  salient  events.  See\nexamples  in  Table  6  in  the  Appendix."
+    },
+    {
+      "bid": "b061",
+      "kind": "text",
+      "section": "6.3 Multi-Modal Dialog Generation Task",
+      "page": 8,
+      "text": "6.3  Multi-Modal  Dialog  Generation  Task\nFigure  4  illustrates  the  effectiveness  of  various\nMiniGPT-5  training  variants  in  multi-modal  dia-\nlogue  generation.  Incorporating  context  into  train-\ning  enhances  performance,  with  the  inclusion  of\nobservation  as  context  yielding  significantly  im-\nproved  results.  For  instance,  in  Figure  4A,  the  re-\ntrieved  observations  contain  information  about  the\nspeaker’s  experience  in  video  game  tournaments,\nwhich  leads  to  the  prediction  of  dialog  and  images\nthat  are  more  faithful  to  the  speaker’s  persona.  This\nobservation  is  consistent  with  earlier  findings  from\nthe  QA  task  as  well  (see  Table  3).  Also,  we  ob-\nserve  that  the  MM-Relevance  score  drops  with  an\nincrease  in  the  length  of  dialog  history  (see  Fig-\nure  4B).  Retrieval-augmented  generation  alleviates\nthe  drop  in  MM-Relevance  to  some  extent."
+    },
+    {
+      "bid": "b062",
+      "kind": "text",
+      "section": "7 Conclusion",
+      "page": 8,
+      "text": "7  Conclusion\nWe  develop  a  human-machine  pipeline  to  collect\nLOCOMO,  a  dataset  of  10  high-quality  very  long\nconversations,  each  encompassing  600  turns  and\n16K  tokens  on  avg.,  over  up  to  32  sessions,  and  pro-\npose  an  evaluation  framework  consisting  of  three\ntasks  that  evaluate  models’  proficiency  in  long  con-\nversations.  Our  experiments  show  that  LLMs  strug-\ngle  to  comprehend  long-term  narratives  within  the\ndialog  and  fail  to  draw  temporal  and  causal  connec-\ntions  between  events  discussed  by  speakers."
+    },
+    {
+      "bid": "b063",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 8,
+      "text": "8  Limitations\nMachine-generated  data.  Our  dataset  is  sourced\nprimarily  from  text  generated  by  LLMs.  We  pur-\nsued  this  method,  which  has  quickly  emerged  as  a\npopular  alternative  to  time-intensive  manual  data\ncollection  (Kim  et  al.,  2023;  Jang  et  al.,  2023b),  to\navoid  the  logistical  and  legal  complexities  of  col-\nlecting  very  long-term  real-world  conversations  at\nscale.  We  ensure  that  the  dataset  mirrors  real-world\ninteractions  as  much  as  possible  by  having  human\nannotators  verify  and  edit  the  generated  conversa-\ntions.  However,  we  acknowledge  that  this  dataset\nmay  not  fully  reflect  the  nuances  of  real-world  on-\nline  conversations.\nLimited  exploration  of  multimodal  behavior.\nSince  the  images  in  our  dataset  are  sourced  from  the\nweb,  they  do  not  demonstrate  the  visual  long-term\nconsistencies  that  are  usually  exhibited  in  personal\nphotos  (e.g.,  appearance,  home  environment,  peo-"
+    },
+    {
+      "bid": "b064",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 8,
+      "text": "ple  and  pets,  etc.).  Consequently,  we  find  that  the\n13858"
+    },
+    {
+      "bid": "b065",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "Category  Model  Context  Length  ROGUE  FactScore\nROGUE-1  ROGUE-2  ROGUE-L  Precision  Recall  F1\nBase  Mistral-7B-Instruct-v0.2  8K  34.6  10.1  16.4  33.5  31.2  32.3Llama-3-70B-Instruct  4K  36.7  11.4  19.2  40.3  35.6  37.8\nLong  context\ngemini-1.0-pro  1M  37.6  13.4  21.1  46.7  42.1  44.2\nclaude-3-sonnet  200K  35.1  12.6  21.3  45.6  40.8  43.1\ngpt-4-turbo  128K  41.2  13.8  21.6  51.9  46.5  48.9"
+    },
+    {
+      "bid": "b066",
+      "kind": "caption",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "Table  4:  Event  summarization  performance  of  Base  and  Long-context  models.  The  optimal  performance  is",
+      "label": "Table 4"
+    },
+    {
+      "bid": "b067",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "shown  in  bold.  Results  are  based  on  ROUGE  and  FactScore  (Min  et  al.,  2023)  metrics;  higher  is  better.\nB.  MM-Relevance  by  length  of  dialog  (tokens)\nC.  BLEU-1,  MM-Relevance  of  various  methodsA.  Example  of  a  prediction  from  MiniGPT-5  with  and  without  retrieval-based  augmentation"
+    },
+    {
+      "bid": "b068",
+      "kind": "caption",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "Figure  4:  Multimodal  dialog  generation  performance  of  MiniGPT-5.  (A)  an  example  of  multimodal  dialog",
+      "label": "Figure 4"
+    },
+    {
+      "bid": "b069",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "predicted  using  MiniGPT5  with  and  without  observation  as  retrieved  context,  (B)  Variation  of  MM-Relevance  score\nwith  length  of  dialog  history,  and  (C)  comparison  of  RAG-based  MiniGPT-5  methods.\nimages  in  our  dataset  can  be  replaced  with  their\ncaptions  without  much  loss  of  information,  except\nfor  cases  where  OCR  is  required.  Nevertheless,  our\nwork  is  a  first  step  toward  research  into  the  multi-\nmodal  aspect  of  very  long-term  conversations.\nLanguage.  Our  LLM-based  pipeline  for  generat-\ning  long-term  conversations  has  been  developed  for\nthe  English  language  only.  However,  our  pipeline\ncan  be  made  to  work  with  any  other  language  us-\ning  an  LLM  that  is  proficient  at  that  language  and\nappropriate  translations  of  our  prompts.\nClosed-source  LLMs.  We  use  state-of-the-art\nLLMs  in  our  dialog  generation  pipeline  to  create  a\ndialog  dataset  that  is  as  realistic  as  possible.  Unfor-"
+    },
+    {
+      "bid": "b070",
+      "kind": "text",
+      "section": "8 Limitations",
+      "page": 9,
+      "text": "tunately,  this  meant  employing  LLMs  that  are  not\nopen-sourced  and  are  only  available  through  a  paid\nAPI,  similar  to  many  concurrent  works  that  gener-\nate  synthetic  conversations  (Zhong  et  al.,  2023;  Lu\net  al.,  2023).  We  will  make  the  code  for  our  gener-\native  pipeline  publicly  available  in  the  hope  that  it\ncan  be  made  to  work  effectively  with  open-source\nLLMs  in  the  future.\nEvaluation  of  long-form  NLG.  LLMs  are  prone\nto  generating  verbose  answers  even  when  prompted\nto  answer  in  short  phrases.  This  creates  challenges\nin  evaluating  the  correctness  of  answers  provided\nby  LLMs  and  has  been  widely  documented  in  NLP\nliterature  (Chang  et  al.,  2023;  Xu  et  al.,  2023;  Kr-\nishna  et  al.,  2023).  Our  evaluation  framework  suf-\nfers  from  the  same  challenges  when  used  for  exper-\nimenting  with  LLMs."
+    },
+    {
+      "bid": "b071",
+      "kind": "text",
+      "section": "9 Broader Impacts",
+      "page": 9,
+      "text": "9  Broader  Impacts\nWe  adopt  and  improve  a  framework  of  generative\nagents  introduced  in  Park  et  al.  (2023)  for  the  gen-\neration  of  long-term  conversations.  Consequently,\nthe  ethical  concerns  of  generative  agents  outlined\nby  Park  et  al.  (2023)  apply  to  our  work  as  well,\nespecially  since  the  goal  of  our  framework  is  to\nmake  the  conversations  as  realistic  as  possible.\nSpecifically,  conversational  agents  that  can  pose\nas  human  beings  with  a  realistic  life,  as  enabled\nby  the  temporal  event  graphs  in  our  framework,\npose  the  risk  that  users  may  form  parasocial  re-\nlationships  with  such  agents  that  may  affect  their\nlives  adversely.  We  recommend  that  any  practi-\ncal  deployment  of  the  generative  framework  in  our\nwork  be  always  prefaced  with  a  disclaimer  about\nthe  source  of  the  dialogs.\nSecond,  the  use  of  multimodal  LLMs  (Zheng\net  al.,  2023)  to  generate  images  conditioned  on  dia-"
+    },
+    {
+      "bid": "b072",
+      "kind": "text",
+      "section": "9 Broader Impacts",
+      "page": 9,
+      "text": "log  can  lead  to  the  propagation  of  misinformation\nand  social  biases,  especially  if  the  conversational\nagent  can  be  coerced  into  parroting  false  informa-\ntion  or  dangerous  opinions.\nThird,  it  is  tempting  to  use  generative  agents\nto  substitute  real  humans  for  a  process,  especially\n13859"
+    },
+    {
+      "bid": "b073",
+      "kind": "table",
+      "section": "6.2 Event Summarization Task",
+      "page": 9,
+      "text": "Category  Model  Context  Length  ROGUE  FactScore\nROGUE-1  ROGUE-2  ROGUE-L  Precision  Recall  F1\nBase  Mistral-7B-Instruct-v0.2  8K  34.6  10.1  16.4  33.5  31.2  32.3\nLlama-3-70B-Instruct  4K  36.7  11.4  19.2  40.3  35.6  37.8\nLong  context\ngemini-1.0-pro  1M  37.6  13.4  21.1  46.7  42.1  44.2\nclaude-3-sonnet  200K  35.1  12.6  21.3  45.6  40.8  43.1\ngpt-4-turbo  128K  41.2  13.8  21.6  51.9  46.5  48.9\nTable  4:  Event  summarization  performance  of  Base  and  Long-context  models.  The  optimal  performance  is",
+      "label": "Table 4"
+    },
+    {
+      "bid": "b074",
+      "kind": "text",
+      "section": "9 Broader Impacts",
+      "page": 10,
+      "text": "when  there  are  significant  challenges  in  working\nwith  humans  for  a  particular  goal  e.g.,  collecting\nreal-world  interactions  between  humans  over  a  year\nor  more.  Care  must  be  taken  to  ensure  that  such\nsubstitutes  are  not  made  in  studies  whose  outcomes\nmay  be  used  to  make  real-world  decisions  with  tan-\ngible  impacts  on  humans.  Our  work  is  merely  a\nstudy  of  model  comprehension  in  very  long-term\nconversations.  We  do  not  make  any  recommenda-\ntions  for  real-world  policies  based  on  this  study  and\nadvise  potential  users  of  our  framework  to  avoid\nmaking  such  recommendations  as  well."
+    },
+    {
+      "bid": "b075",
+      "kind": "text",
+      "section": "References",
+      "page": 10,
+      "text": "References\nJaewoo  Ahn,  Yeda  Song,  Sangdoo  Yun,  and  Gun-\nhee  Kim.  2023.  Mpchat:  Towards  multimodal\npersona-grounded  conversation.  arXiv  preprint\narXiv:2305.17388.\nRaviteja  Anantha,  Svitlana  Vakulenko,  Zhucheng  Tu,\nShayne  Longpre,  Stephen  Pulman,  and  Srinivas\nChappidi.  2021.  Open-domain  question  answering\ngoes  conversational  via  question  rewriting.  In  Pro-\nceedings  of  the  2021  Conference  of  the  North  Amer-\nican  Chapter  of  the  Association  for  Computational\nLinguistics:  Human  Language  Technologies,  pages\n520–534.\nStanislaw  Antol,  Aishwarya  Agrawal,  Jiasen  Lu,  Mar-\ngaret  Mitchell,  Dhruv  Batra,  C  Lawrence  Zitnick,  and\nDevi  Parikh.  2015.  Vqa:  Visual  question  answering.\nIn  Proceedings  of  the  IEEE  international  conference\non  computer  vision,  pages  2425–2433.\nJan  Assmann  and  John  Czaplicka.  1995.  Collective\nmemory  and  cultural  identity.  New  german  critique,"
+    },
+    {
+      "bid": "b076",
+      "kind": "text",
+      "section": "References",
+      "page": 10,
+      "text": "(65):125–133.\nAmanda  Bertsch,  Uri  Alon,  Graham  Neubig,  and\nMatthew  R  Gormley.  2023.  Unlimiformer:  Long-\nrange  transformers  with  unlimited  length  input.\narXiv  preprint  arXiv:2305.01625.\nYapei  Chang,  Kyle  Lo,  Tanya  Goyal,  and  Mohit  Iyyer.\n2023.  Booookscore:  A  systematic  exploration  of\nbook-length  summarization  in  the  era  of  llms.  arXiv\npreprint  arXiv:2310.00785.\nMingda  Chen,  Zewei  Chu,  Sam  Wiseman,  and  Kevin\nGimpel.  2022.  Summscreen:  A  dataset  for  abstrac-\ntive  screenplay  summarization.  In  Proceedings  of  the\n60th  Annual  Meeting  of  the  Association  for  Compu-\ntational  Linguistics  (Volume  1:  Long  Papers),  pages\n8602–8615.\nYukang  Chen,  Shengju  Qian,  Haotian  Tang,  Xin  Lai,\nZhijian  Liu,  Song  Han,  and  Jiaya  Jia.  2023.  Longlora:\nEfficient  fine-tuning  of  long-context  large  language\nmodels.  arXiv  preprint  arXiv:2309.12307.\nAlan  Cooper.  1999.  The  inmates  are  running  the  asylum."
+    },
+    {
+      "bid": "b077",
+      "kind": "text",
+      "section": "References",
+      "page": 10,
+      "text": "Springer.\nTri  Dao,  Dan  Fu,  Stefano  Ermon,  Atri  Rudra,  and\nChristopher  Ré.  2022.  Flashattention:  Fast  and\nmemory-efficient  exact  attention  with  io-awareness.\nAdvances  in  Neural  Information  Processing  Systems,\n35:16344–16359.\nAbhishek  Das,  Satwik  Kottur,  Khushi  Gupta,  Avi  Singh,\nDeshraj  Yadav,  José  MF  Moura,  Devi  Parikh,  and\nDhruv  Batra.  2017.  Visual  dialog.  In  Proceedings  of\nthe  IEEE  conference  on  computer  vision  and  pattern\nrecognition,  pages  326–335.\nJiazhan  Feng,  Qingfeng  Sun,  Can  Xu,  Pu  Zhao,  Yaming\nYang,  Chongyang  Tao,  Dongyan  Zhao,  and  Qing-\nwei  Lin.  2022.  Mmdialog:  A  large-scale  multi-turn\ndialogue  dataset  towards  multi-modal  open-domain\nconversation.  arXiv  preprint  arXiv:2211.05719.\nSilin  Gao,  Beatriz  Borges,  Soyoung  Oh,  Deniz  Bayazit,\nSaya  Kanno,  Hiromi  Wakaki,  Yuki  Mitsufuji,  and\nAntoine  Bosselut.  2023a.  Peacok:  Persona  com-\nmonsense  knowledge  for  consistent  and  engaging"
+    },
+    {
+      "bid": "b078",
+      "kind": "text",
+      "section": "References",
+      "page": 10,
+      "text": "narratives.  arXiv  preprint  arXiv:2305.02364.\nTianyu  Gao,  Howard  Yen,  Jiatong  Yu,  and  Danqi  Chen.\n2023b.  Enabling  large  language  models  to  generate\ntext  with  citations.  arXiv  preprint  arXiv:2305.14627.\nSarik  Ghazarian,  Nuan  Wen,  Aram  Galstyan,  and\nNanyun  Peng.  2022.  Deam:  Dialogue  coherence\nevaluation  using  amr-based  semantic  manipulations.\nIn  Proceedings  of  the  60th  Annual  Meeting  of  the\nAssociation  for  Computational  Linguistics  (Volume\n1:  Long  Papers),  pages  771–785.\nXingwei  He,  Zhenghao  Lin,  Yeyun  Gong,  Alex  Jin,\nHang  Zhang,  Chen  Lin,  Jian  Jiao,  Siu  Ming  Yiu,  Nan\nDuan,  Weizhu  Chen,  et  al.  2023.  Annollm:  Making\nlarge  language  models  to  be  better  crowdsourced\nannotators.  arXiv  preprint  arXiv:2303.16854.\nWilliam  Hirst  and  Gerald  Echterhoff.  2012.  Remem-\nbering  in  conversations:  The  social  sharing  and  re-\nshaping  of  memories.  Annual  review  of  psychology,"
+    },
+    {
+      "bid": "b079",
+      "kind": "text",
+      "section": "References",
+      "page": 10,
+      "text": "63:55–79.\nWilliam  Hirst  and  David  Manier.  2008.  Towards  a  psy-\nchology  of  collective  memory.  Memory,  16(3):183–\n200.\nWilliam  Hirst,  Jeremy  K  Yamashiro,  and  Alin  Coman.\n2018.  Collective  memory  from  a  psychological  per-\nspective.  Trends  in  cognitive  sciences,  22(5):438–\n451.\nPegah  Jandaghi,  XiangHai  Sheng,  Xinyi  Bai,  Jay  Pujara,\nand  Hakim  Sidahmed.  2023.  Faithful  persona-based\nconversational  dataset  generation  with  large  language\nmodels.  arXiv  preprint  arXiv:2312.10007.\nJihyoung  Jang,  Minseong  Boo,  and  Hyounghun  Kim.\n2023a.  Conversation  chronicles:  Towards  diverse\ntemporal  and  relational  dynamics  in  multi-session\nconversations.  arXiv  preprint  arXiv:2310.13420.\n13860"
+    },
+    {
+      "bid": "b080",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "Jihyoung  Jang,  Minseong  Boo,  and  Hyounghun  Kim.\n2023b.  Conversation  chronicles:  Towards  diverse\ntemporal  and  relational  dynamics  in  multi-session\nconversations.  In  Proceedings  of  the  2023  Confer-\nence  on  Empirical  Methods  in  Natural  Language  Pro-\ncessing,  pages  13584–13606,  Singapore.  Association\nfor  Computational  Linguistics.\nAlbert  Q  Jiang,  Alexandre  Sablayrolles,  Arthur  Men-\nsch,  Chris  Bamford,  Devendra  Singh  Chaplot,  Diego\nde  las  Casas,  Florian  Bressand,  Gianna  Lengyel,  Guil-\nlaume  Lample,  Lucile  Saulnier,  et  al.  2023.  Mistral\n7b.  arXiv  preprint  arXiv:2310.06825.\nHyunwoo  Kim,  Jack  Hessel,  Liwei  Jiang,  Peter  West,\nXiming  Lu,  Youngjae  Yu,  Pei  Zhou,  Ronan  Bras,\nMalihe  Alikhani,  Gunhee  Kim,  Maarten  Sap,  and\nYejin  Choi.  2023.  SODA:  Million-scale  dialogue  dis-\ntillation  with  social  commonsense  contextualization.\nIn  Proceedings  of  the  2023  Conference  on  Empiri-"
+    },
+    {
+      "bid": "b081",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "cal  Methods  in  Natural  Language  Processing,  pages\n12930–12949,  Singapore.  Association  for  Computa-\ntional  Linguistics.\nSatwik  Kottur,  José  MF  Moura,  Devi  Parikh,  Dhruv\nBatra,  and  Marcus  Rohrbach.  2019.  Clevr-dialog:  A\ndiagnostic  dataset  for  multi-round  reasoning  in  visual\ndialog.  arXiv  preprint  arXiv:1903.03166.\nKalpesh  Krishna,  Erin  Bransom,  Bailey  Kuehl,  Mohit\nIyyer,  Pradeep  Dasigi,  Arman  Cohan,  and  Kyle  Lo.\n2023.  Longeval:  Guidelines  for  human  evaluation  of\nfaithfulness  in  long-form  summarization.  In  Proceed-\nings  of  the  17th  Conference  of  the  European  Chap-\nter  of  the  Association  for  Computational  Linguistics,\npages  1642–1661.\nWojciech  Kry´sci´nski,  Nazneen  Rajani,  Divyansh  Agar-\nwal,  Caiming  Xiong,  and  Dragomir  Radev.  2022.\nBooksum:  A  collection  of  datasets  for  long-form\nnarrative  summarization.  In  Findings  of  the  Associ-\nation  for  Computational  Linguistics:  EMNLP  2022,"
+    },
+    {
+      "bid": "b082",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "pages  6536–6558.\nDong-Ho  Lee,  Jay  Pujara,  Mohit  Sewak,  Ryen  White,\nand  Sujay  Jauhar.  2023a.  Making  large  language\nmodels  better  data  creators.  In  Proceedings  of  the\n2023  Conference  on  Empirical  Methods  in  Natural\nLanguage  Processing,  pages  15349–15360,  Singa-\npore.  Association  for  Computational  Linguistics.\nGibbeum  Lee,  V  olker  Hartmann,  Jongho  Park,\nDimitris  Papailiopoulos,  and  Kangwook  Lee.\n2023b.  Prompted  llms  as  chatbot  modules  for\nlong  open-domain  conversation.  arXiv  preprint\narXiv:2305.04533.\nYoung-Jun  Lee,  Byungsoo  Ko,  Han-Gyu  Kim,  Jongh-\nwan  Hyeon,  and  Ho-Jin  Choi.  2023c.  Dialogcc:  An\nautomated  pipeline  for  creating  high-quality  multi-\nmodal  dialogue  datasets.  In  NeurIPS  2023  Workshop\non  Instruction  Tuning  and  Instruction  Following.\nJiaqi  Li,  Mengmeng  Wang,  Zilong  Zheng,  and  Muhan\nZhang.  2023a.  Loogle:  Can  long-context  language\nmodels  understand  long  contexts?  arXiv  preprint"
+    },
+    {
+      "bid": "b083",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "arXiv:2311.04939.\nJunnan  Li,  Dongxu  Li,  Silvio  Savarese,  and  Steven  Hoi.\n2023b.  Blip-2:  Bootstrapping  language-image  pre-\ntraining  with  frozen  image  encoders  and  large  lan-\nguage  models.  In  International  Conference  on  Ma-\nchine  Learning.\nYanran  Li,  Hui  Su,  Xiaoyu  Shen,  Wenjie  Li,  Ziqiang\nCao,  and  Shuzi  Niu.  2017.  Dailydialog:  A  manually\nlabelled  multi-turn  dialogue  dataset.  In  Proceedings\nof  the  Eighth  International  Joint  Conference  on  Nat-\nural  Language  Processing  (Volume  1:  Long  Papers),\npages  986–995.\nXinnian  Liang,  Bing  Wang,  Hui  Huang,  Shuangzhi  Wu,\nPeihao  Wu,  Lu  Lu,  Zejun  Ma,  and  Zhoujun  Li.  2023.\nUnleashing  infinite-length  input  capacity  for  large-\nscale  language  models  with  self-controlled  memory\nsystem.  arXiv  preprint  arXiv:2304.13343.\nChin-Yew  Lin.  2004.  ROUGE:  A  package  for  auto-\nmatic  evaluation  of  summaries.  In  Text  Summariza-"
+    },
+    {
+      "bid": "b084",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "tion  Branches  Out,  pages  74–81,  Barcelona,  Spain.\nAssociation  for  Computational  Linguistics.\nSheng-Chieh  Lin,  Akari  Asai,  Minghan  Li,  Barlas  Oguz,\nJimmy  Lin,  Yashar  Mehdad,  Wen-tau  Yih,  and  Xilun\nChen.  2023.  How  to  train  your  dragon:  Diverse  aug-\nmentation  towards  generalizable  dense  retrieval.  In\nFindings  of  the  Association  for  Computational  Lin-\nguistics:  EMNLP  2023,  pages  6385–6400,  Singapore.\nAssociation  for  Computational  Linguistics.\nNelson  F  Liu,  Kevin  Lin,  John  Hewitt,  Ashwin  Paran-\njape,  Michele  Bevilacqua,  Fabio  Petroni,  and  Percy\nLiang.  2023a.  Lost  in  the  middle:  How  lan-\nguage  models  use  long  contexts.  arXiv  preprint\narXiv:2307.03172.\nNelson  F  Liu,  Tianyi  Zhang,  and  Percy  Liang.  2023b.\nEvaluating  verifiability  in  generative  search  engines.\narXiv  preprint  arXiv:2304.09848.\nJunru  Lu,  Siyu  An,  Mingbao  Lin,  Gabriele  Pergola,  Yu-\nlan  He,  Di  Yin,  Xing  Sun,  and  Yunsheng  Wu.  2023."
+    },
+    {
+      "bid": "b085",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "Memochat:  Tuning  llms  to  use  memos  for  consis-\ntent  long-range  open-domain  conversation.  arXiv\npreprint  arXiv:2308.08239.\nAlex  Mallen,  Akari  Asai,  Victor  Zhong,  Rajarshi  Das,\nDaniel  Khashabi,  and  Hannaneh  Hajishirzi.  2023.\nWhen  not  to  trust  language  models:  Investigating\neffectiveness  of  parametric  and  non-parametric  mem-\nories.  In  Proceedings  of  the  61st  Annual  Meeting  of\nthe  Association  for  Computational  Linguistics  (Vol-\nume  1:  Long  Papers)  ,  pages  9802–9822,  Toronto,\nCanada.  Association  for  Computational  Linguistics.\nYuxian  Meng,  Shuhe  Wang,  Qinghong  Han,  Xi-\naofei  Sun,  Fei  Wu,  Rui  Yan,  and  Jiwei  Li.  2020.\nOpenvidial:  A  large-scale,  open-domain  dialogue\ndataset  with  visual  contexts.  arXiv  preprint\narXiv:2012.15015.\nSewon  Min,  Kalpesh  Krishna,  Xinxi  Lyu,  Mike\nLewis,  Wen-tau  Yih,  Pang  Wei  Koh,  Mohit  Iyyer,\nLuke  Zettlemoyer,  and  Hannaneh  Hajishirzi.  2023."
+    },
+    {
+      "bid": "b086",
+      "kind": "text",
+      "section": "References",
+      "page": 11,
+      "text": "13861"
+    },
+    {
+      "bid": "b087",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "Factscore:  Fine-grained  atomic  evaluation  of  factual\nprecision  in  long  form  text  generation.  arXiv  preprint\narXiv:2305.14251.\nNasrin  Mostafazadeh,  Chris  Brockett,  Bill  Dolan,\nMichel  Galley,  Jianfeng  Gao,  Georgios  P  Sp-\nithourakis,  and  Lucy  Vanderwende.  2017.  Image-\ngrounded  conversations:  Multimodal  context  for  nat-\nural  question  and  response  generation.  arXiv  preprint\narXiv:1701.08251.\nYixin  Nie,  Mary  Williamson,  Mohit  Bansal,  Douwe\nKiela,  and  Jason  Weston.  2021.  I  like  fish,  espe-\ncially  dolphins:  Addressing  contradictions  in  dia-\nlogue  modeling.  In  Proceedings  of  the  59th  Annual\nMeeting  of  the  Association  for  Computational  Lin-\nguistics  and  the  11th  International  Joint  Conference\non  Natural  Language  Processing  (Volume  1:  Long\nPapers),  pages  1699–1713.\nKishore  Papineni,  Salim  Roukos,  Todd  Ward,  and  Wei-\nJing  Zhu.  2002.  Bleu:  a  method  for  automatic  evalu-"
+    },
+    {
+      "bid": "b088",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "ation  of  machine  translation.  In  Proceedings  of  the\n40th  Annual  Meeting  of  the  Association  for  Compu-\ntational  Linguistics,  pages  311–318,  Philadelphia,\nPennsylvania,  USA.  Association  for  Computational\nLinguistics.\nJoon  Sung  Park,  Joseph  C  O’Brien,  Carrie  J  Cai,  Mered-\nith  Ringel  Morris,  Percy  Liang,  and  Michael  S\nBernstein.  2023.  Generative  agents:  Interactive\nsimulacra  of  human  behavior.  arXiv  preprint\narXiv:2304.03442.\nJohn  Pruitt  and  Jonathan  Grudin.  2003.  Personas:  prac-\ntice  and  theory.  In  Proceedings  of  the  2003  confer-\nence  on  Designing  for  user  experiences,  pages  1–15.\nOri  Ram,  Yoav  Levine,  Itay  Dalmedigos,  Dor  Muhlgay,\nAmnon  Shashua,  Kevin  Leyton-Brown,  and  Yoav\nShoham.  2023.  In-context  retrieval-augmented  lan-\nguage  models.  arXiv  preprint  arXiv:2302.00083.\nWeijia  Shi,  Sewon  Min,  Michihiro  Yasunaga,  Min-\njoon  Seo,  Rich  James,  Mike  Lewis,  Luke  Zettle-"
+    },
+    {
+      "bid": "b089",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "moyer,  and  Wen-tau  Yih.  2023.  Replug:  Retrieval-\naugmented  black-box  language  models.  arXiv\npreprint  arXiv:2301.12652.\nMichael  Shum,  Stephan  Zheng,  Wojciech  Kry´sci´nski,\nCaiming  Xiong,  and  Richard  Socher.  2019.  Sketch-\nfill-ar:  A  persona-grounded  chit-chat  generation\nframework.  arXiv  preprint  arXiv:1910.13008.\nKurt  Shuster,  Samuel  Humeau,  Antoine  Bordes,  and\nJason  Weston.  2018.  Image  chat:  Engaging  grounded\nconversations.  arXiv  preprint  arXiv:1811.00945.\nKurt  Shuster,  Spencer  Poff,  Moya  Chen,  Douwe  Kiela,\nand  Jason  Weston.  2021.  Retrieval  augmentation\nreduces  hallucination  in  conversation.  In  Findings\nof  the  Association  for  Computational  Linguistics:\nEMNLP  2021,  pages  3784–3803.\nGemini  Team,  Rohan  Anil,  Sebastian  Borgeaud,\nYonghui  Wu,  Jean-Baptiste  Alayrac,  Jiahui  Yu,\nRadu  Soricut,  Johan  Schalkwyk,  Andrew  M  Dai,\nAnja  Hauth,  et  al.  2023.  Gemini:  a  family  of"
+    },
+    {
+      "bid": "b090",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "highly  capable  multimodal  models.  arXiv  preprint\narXiv:2312.11805.\nHugo  Touvron,  Louis  Martin,  Kevin  Stone,  Peter  Al-\nbert,  Amjad  Almahairi,  Yasmine  Babaei,  Nikolay\nBashlykov,  Soumya  Batra,  Prajjwal  Bhargava,  Shruti\nBhosale,  et  al.  2023.  Llama  2:  Open  founda-\ntion  and  fine-tuned  chat  models.  arXiv  preprint\narXiv:2307.09288.\nYuqing  Wang  and  Yun  Zhao.  2023.  Tram:  Benchmark-\ning  temporal  reasoning  for  large  language  models.\narXiv  preprint  arXiv:2310.00835.\nSean  Welleck,  Jason  Weston,  Arthur  Szlam,  and\nKyunghyun  Cho.  2019.  Dialogue  natural  language\ninference.  In  Proceedings  of  the  57th  Annual  Meet-\ning  of  the  Association  for  Computational  Linguistics,\npages  3731–3741.\nThomas  Wolf,  Lysandre  Debut,  Victor  Sanh,  Julien\nChaumond,  Clement  Delangue,  Anthony  Moi,  Pier-\nric  Cistac,  Tim  Rault,  Remi  Louf,  Morgan  Funtow-\nicz,  Joe  Davison,  Sam  Shleifer,  Patrick  von  Platen,"
+    },
+    {
+      "bid": "b091",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "Clara  Ma,  Yacine  Jernite,  Julien  Plu,  Canwen  Xu,\nTeven  Le  Scao,  Sylvain  Gugger,  Mariama  Drame,\nQuentin  Lhoest,  and  Alexander  Rush.  2020.  Trans-\nformers:  State-of-the-art  natural  language  processing.\nIn  Proceedings  of  the  2020  Conference  on  Empirical\nMethods  in  Natural  Language  Processing:  System\nDemonstrations,  pages  38–45,  Online.  Association\nfor  Computational  Linguistics.\nGuangxuan  Xiao,  Yuandong  Tian,  Beidi  Chen,  Song\nHan,  and  Mike  Lewis.  2023.  Efficient  streaming\nlanguage  models  with  attention  sinks.  arXiv  preprint\narXiv:2309.17453.\nFangyuan  Xu,  Yixiao  Song,  Mohit  Iyyer,  and  Eunsol\nChoi.  2023.  A  critical  evaluation  of  evaluations\nfor  long-form  question  answering.  arXiv  preprint\narXiv:2305.18201.\nJing  Xu,  Arthur  Szlam,  and  Jason  Weston.  2022.  Be-\nyond  goldfish  memory:  Long-term  open-domain  con-\nversation.  In  Proceedings  of  the  60th  Annual  Meet-"
+    },
+    {
+      "bid": "b092",
+      "kind": "text",
+      "section": "References",
+      "page": 12,
+      "text": "ing  of  the  Association  for  Computational  Linguistics\n(Volume  1:  Long  Papers),  pages  5180–5197.\nXiaoxue  Zang,  Lijuan  Liu,  Maria  Wang,  Yang  Song,\nHao  Zhang,  and  Jindong  Chen.  2021.  Photochat:\nA  human-human  dialogue  dataset  with  photo  shar-\ning  behavior  for  joint  image-text  modeling.  arXiv\npreprint  arXiv:2108.01453.\nChen  Zhang,  Yiming  Chen,  Luis  Fernando  D’Haro,\nYan  Zhang,  Thomas  Friedrichs,  Grandee  Lee,  and\nHaizhou  Li.  2021a.  Dynaeval:  Unifying  turn  and\ndialogue  level  evaluation.  In  Proceedings  of  the  59th\nAnnual  Meeting  of  the  Association  for  Computational\nLinguistics  and  the  11th  International  Joint  Confer-\nence  on  Natural  Language  Processing  (Volume  1:\nLong  Papers),  pages  5676–5689.\n13862"
+    },
+    {
+      "bid": "b093",
+      "kind": "text",
+      "section": "References",
+      "page": 13,
+      "text": "Chen  Zhang,  Luis  Fernando  D’Haro,  Qiquan  Zhang,\nThomas  Friedrichs,  and  Haizhou  Li.  2022.  Fined-\neval:  Fine-grained  automatic  dialogue-level  evalu-\nation.  In  Proceedings  of  the  2022  Conference  on\nEmpirical  Methods  in  Natural  Language  Processing,\npages  3336–3355.\nQiang  Zhang,  Jason  Naradowsky,  and  Yusuke  Miyao.\n2023.  Mind  the  gap  between  conversations  for  im-\nproved  long-term  dialogue  generation.  arXiv  preprint\narXiv:2310.15415.\nShiyue  Zhang,  Asli  Celikyilmaz,  Jianfeng  Gao,  and\nMohit  Bansal.  2021b.  Emailsum:  Abstractive  email\nthread  summarization.  In  Proceedings  of  the  59th\nAnnual  Meeting  of  the  Association  for  Computational\nLinguistics  and  the  11th  International  Joint  Confer-\nence  on  Natural  Language  Processing  (Volume  1:\nLong  Papers),  pages  6895–6909.\nTianyi  Zhang,  Varsha  Kishore,  Felix  Wu,  Kilian  Q  Wein-\nberger,  and  Yoav  Artzi.  2019.  Bertscore:  Evaluating"
+    },
+    {
+      "bid": "b094",
+      "kind": "text",
+      "section": "References",
+      "page": 13,
+      "text": "text  generation  with  bert.  In  International  Confer-\nence  on  Learning  Representations.\nKaizhi  Zheng,  Xuehai  He,  and  Xin  Eric  Wang.  2023.\nMinigpt-5:  Interleaved  vision-and-language  gen-\neration  via  generative  vokens.  arXiv  preprint\narXiv:2310.02239.\nYinhe  Zheng,  Guanyi  Chen,  Xin  Liu,  and  Jian  Sun.\n2021.  Mmchat:  Multi-modal  chat  dataset  on  social\nmedia.  arXiv  preprint  arXiv:2108.07154.\nWanjun  Zhong,  Lianghong  Guo,  Qiqi  Gao,  and  Yan-\nlin  Wang.  2023.  Memorybank:  Enhancing  large\nlanguage  models  with  long-term  memory.  arXiv\npreprint  arXiv:2305.10250.\nLi  Zhou,  Jianfeng  Gao,  Di  Li,  and  Heung-Yeung  Shum.\n2020.  The  design  and  implementation  of  xiaoice,  an\nempathetic  social  chatbot.  Computational  Linguis-\ntics,  46(1):53–93.\n13863"
+    },
+    {
+      "bid": "b095",
+      "kind": "text",
+      "section": "References",
+      "page": 14,
+      "text": "Overview\nThe  appendix  is  organized  as  follows:\nSection  A:  Details  of  generative  pipeline  for  the\nLOCOMO  dataset.\nSection  B:  Statistics  of  LOCOMO  dataset,  license\nfor  data  release  and  annotator  details.\nSection  C:  Experimental  setup  and  implementation\ndetails.\nSection  D:  Additional  results  from  evaluation  on\nthe  LOCOMO  benchmark."
+    },
+    {
+      "bid": "b096",
+      "kind": "text",
+      "section": "A Generative Pipeline for L OCOMO",
+      "page": 14,
+      "text": "A  Generative  Pipeline  for  L  OCOMO"
+    },
+    {
+      "bid": "b097",
+      "kind": "text",
+      "section": "A.1 Persona",
+      "page": 14,
+      "text": "A.1  Persona\nWe  assign  unique  persona  statementp  to  each  agent\nLi.  For  this,  we  select  a  range  of  initial  persona\nstatements  pc  from  the  MSC  dataset  (Xu  et  al.,\n2022),  each  encompassing  4  to  5  sentences.  We\nemploy  gpt-3.5-turbo  as  M  to  expand  these  into\nfull  persona  statement  p,  conditioning  M  on  the\nchosen  statements  pc.  The  prompt  used  for  con-\nverting  a  short  list  of  speaker  attributes  from  the\nMSC  dataset  (Xu  et  al.,  2022)  into  a  complete  per-\nsona  summary  is  presented  in  Fig.  5.  We  also  use  a\nsingle  example  of  speaker  attribute→  persona  sum-\nmary  as  an  in-context  demonstration  along  with  the\nprompt.  A  small  selection  of  personas  showcasing\nthe  diversity  of  speakers  in  the  LOCOMO  dataset\nis  demonstrated  in  Fig.  5."
+    },
+    {
+      "bid": "b098",
+      "kind": "text",
+      "section": "A.2 Temporal Event Graph",
+      "page": 14,
+      "text": "A.2  Temporal  Event  Graph\nAs  outlined  in  Sec.  3.2,  we  use  an  iterative  process\nfor  generating  event  graphs  consisting  of  causally\nconnected  events  based  on  a  given  persona  sum-\nmary.  The  base  prompt  for  describing  the  con-\nstitution  of  the  event  graph,  the  nature  of  events\nand  causal  connections  between  events  is  shown  in\nFig.  6.  First,  the  base  prompt  is  used  along  with  the\nprompt  for  event  graph  initialization  to  generate\nthree  independent  events  relevant  to  a  given  per-\nsonality.  Then,  the  base  prompt  is  combined  with\nthe  prompt  for  the  iterative  generation  of  events  to\ncontinue  generating  events  that  are  caused  by  one\nor  more  of  the  events  that  are  already  present  in\nthe  graph.  See  an  example  of  a  persona  and  the\ncorresponding  temporal  event  graph  in  Fig.  7.  In\nthe  example,  Jack  aspires  to  be  a  hotel  manager.\nConsequently,  he  enrolls  in  a  hotel  management"
+    },
+    {
+      "bid": "b099",
+      "kind": "text",
+      "section": "A.2 Temporal Event Graph",
+      "page": 14,
+      "text": "course  in  July,  and  after  three  months,  he  expresses\nhis  excitement  about  the  course  on  social  media.  In\na  similar  vein,  his  passion  for  gaming  results  in  an\ninvitation  from  a  well-known  gaming  company."
+    },
+    {
+      "bid": "b100",
+      "kind": "text",
+      "section": "A.2.1 Virtual Agent Architecture",
+      "page": 14,
+      "text": "A.2.1  Virtual  Agent  Architecture\nAs  outlined  in  Section  3.3,  the  virtual  agents  in  our\ngenerative  pipelines  are  composed  of  two  mecha-\nnisms,  Reflect  &  respond  (Park  et  al.,  2023)  and\nImage  sharing  &  response.\nReflect  &  respond.  This  mechanism  operates\nover  a  combination  of  short-term  and  long-term\nmemory.  The  short-term  memory  is  a  summary  of\na  session  that  is  conditioned  on  the  summary  from\na  previous  session.  See  the  prompt  given  to  LLMs\nin  our  pipeline  for  generating  summaries,  and  an\nexample  of  a  generated  summary,  in  Fig.  8.  The\nlong-term  memory  is  a  database  of  observations\nabout  each  speaker,  that  are  essentially  assertive\nstatements  about  the  speaker’s  persona  and  life.\nSee  the  prompt  given  to  LLMs  in  our  pipeline  for\ngenerating  observations,  and  an  example  of  obser-\nvations  extracted  from  a  conversation,  in  Fig.  9.  In\npractice,  the  conversation  is  annotated  with  turn"
+    },
+    {
+      "bid": "b101",
+      "kind": "text",
+      "section": "A.2.1 Virtual Agent Architecture",
+      "page": 14,
+      "text": "IDs  for  each  turn,  and  the  model  is  also  instructed\nto  indicate  the  turn  IDs  that  directly  contribute  to\neach  observation.  This  allows  us  to  keep  track  of\nthe  evidence  when  using  observations  as  the  con-\ntext  for  RAG-based  models  used  in  our  experiments\n(see  Section  5).\nImage  sharing  &  response.  See  prompts  for  im-\nplementing  image-sharing  and  image-response  be-\nhaviors  in  Figure  10."
+    },
+    {
+      "bid": "b102",
+      "kind": "text",
+      "section": "A.3 Human Filtering",
+      "page": 14,
+      "text": "A.3  Human  Filtering\nHuman  annotators  are  instructed  to  edit  the  LLM-\ngenerated  conversations  in  the  following  scenarios:\n•  Remove  an  image  if  it  is  not  relevant  to  the\ncurrent  dialog  or  the  conversation.\n•  Add  context  about  an  image  to  the  current\nspeaker’s  dialog  if  it  is  not  discussed  by  them\nbut  the  subsequent  speaker  has  reacted  to  the\nimage.\n•  Replace  an  image  if  it  does  not  match  the\ncaption  that  was  used  to  query  for  images.\n•  Edit  the  dialog  when  the  information  present\nin  the  dialog  is  inconsistent  with  something\nsaid  (or  shared  through  an  image)  in  earlier  or\nlater  turns.\n13864"
+    },
+    {
+      "bid": "b103",
+      "kind": "text",
+      "section": "A.3 Human Filtering",
+      "page": 15,
+      "text": "Let's  write  speaker  descriptions  from  a  given  set  of  life  attributes.  Add  crucial  details  in  the  persona  about \nthe  person  such  as  their  name,  age,  marital  status,  gender,  job  etc.  Add  additional  details  like  names  of \nfamily/friends  or  specific  activities,  likes  and  dislikes,  experiences  when  appropriate."
+    },
+    {
+      "bid": "b104",
+      "kind": "caption",
+      "section": "A.3 Human Filtering",
+      "page": 15,
+      "text": "Figure  5:  Prompt  for  persona  statement  (p)  generation  and  examples  of  personas  in  LOCOMO.  The  prompt",
+      "label": "Figure 5"
+    },
+    {
+      "bid": "b105",
+      "kind": "text",
+      "section": "A.3 Human Filtering",
+      "page": 15,
+      "text": "used  to  generate  expanded  persona  statements  (p)  from  initial  personas  (pc)  for  the  virtual  agents  in  our  conversation\ngeneration  pipeline  (top)  and  select  examples  of  persona  statements  present  in  the  LOCOMO  dataset.\n•  Edit  the  dialog  to  ensure  that  the  details  in  the\nconversation  are  consistent  with  those  given\nin  the  event  for  the  session.\n•  Remove  any  events  from  the  event  graph  if\nthey  do  not  appear  in  the  conversation.\nSee  an  example  of  some  edits  in  Fig.  11."
+    },
+    {
+      "bid": "b106",
+      "kind": "text",
+      "section": "B Dataset",
+      "page": 15,
+      "text": "B  Dataset"
+    },
+    {
+      "bid": "b107",
+      "kind": "text",
+      "section": "B.1 Dataset Statistics",
+      "page": 15,
+      "text": "B.1  Dataset  Statistics\nSee  a  breakdown  of  the  statistics  of  the  conversa-\ntions  in  the  LOCOMO  dataset  in  the  top  panel  of\nTable  5.  Also,  see  a  breakdown  of  the  statistics  of\nthe  annotations  in  the  evaluation  benchmark  in  the\nbottom  panel  of  Table  5."
+    },
+    {
+      "bid": "b108",
+      "kind": "text",
+      "section": "B.2 Dataset License",
+      "page": 15,
+      "text": "B.2  Dataset  License\nThe  LOCOMO  dataset  will  be  released  under  the\nCC  BY-NC  4.0  DEED  license.10"
+    },
+    {
+      "bid": "b109",
+      "kind": "text",
+      "section": "B.3 Annotator Details",
+      "page": 15,
+      "text": "B.3  Annotator  Details\nThe  annotators  who  worked  on  the  LOCOMO\ndataset  were  in-house  annotators  and  we  were  un-\nable  to  obtain  their  demographics  due  to  the  confi-\ndential  nature  of  such  information.\n10https://creativecommons.org/licenses/by-nc/4.\n0/\nConversation  Statistics  #  Counts\nTotal.  #  conversations  h.  10\nAvg.  #  sessions  k.  in  conversation  h  27.2\nAvg.  #  turns  j.  in  session  k  21.6\nAvg.  #  tokens.  conversation  h  16,618.1\nAvg.  #  tokens.  dialogue  hkj  of  turn  j  in  session  k  29.8\nAvg.  #  tokens.  observation  okj  of  turn  j  in  session  k  19.2\nAvg.  #  tokens.  summary  wk  of  session  k  132.4\nQA  Benchmark  Statistics\n#  questions.  single-hop  retrieval  841  (42.3%)\n#  questions.  multi-hop  retrieval  282  (14.2%)\n#  questions.  temporal  reasoning  321  (16.1%)\n#  questions.  open  domain  knowledge  96  (4.8%)\n#  questions.  adversarial  446  (22.4%)\nTotal.  #  questions.  1,986"
+    },
+    {
+      "bid": "b110",
+      "kind": "text",
+      "section": "B.3 Annotator Details",
+      "page": 15,
+      "text": "Event  Summarization  Statistics\nAvg.  #  ground  truth  events.  in  conversation  h  35.8\nAvg.  #  tokens.  event  summary  1042.7\nMulti-modal  Dialogue  Generation  Statistics\nAvg.  #  images.  in  conversation  h  91.2"
+    },
+    {
+      "bid": "b111",
+      "kind": "caption",
+      "section": "B.3 Annotator Details",
+      "page": 15,
+      "text": "Table  5:  Dataset  Statistics  of  conversation  and  corre-",
+      "label": "Table 5"
+    },
+    {
+      "bid": "b112",
+      "kind": "text",
+      "section": "B.3 Annotator Details",
+      "page": 15,
+      "text": "sponding  benchmark"
+    },
+    {
+      "bid": "b113",
+      "kind": "text",
+      "section": "C Experimental Setup",
+      "page": 15,
+      "text": "C  Experimental  Setup"
+    },
+    {
+      "bid": "b114",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 15,
+      "text": "C.1  Baselines\nThe  conversations  in  the  LOCOMO  dataset  are\ncomposed  of  natural  language  dialogs  and  images\nthat  require  higher-order  reasoning  and  multimodal\ncoreference  resolution,  respectively.  From  initial\nstudies,  we  observed  that  multimodal  coreference\nresolution  can  be  performed  effectively  by  replac-\ning  images  in  LOCOMO  with  their  captions  gen-\n13865"
+    },
+    {
+      "bid": "b115",
+      "kind": "table",
+      "section": "C.1 Baselines",
+      "page": 15,
+      "text": "able  to  obtain  their  demographics  due  to  the  confi-\ndential  nature  of  such  information.\n10https://creativecommons.org/licenses/by-nc/4.\n0/\nConversation  Statistics  #  Counts\nTotal.  #  conversations  h.  10\nAvg.  #  sessions  k.  in  conversation  h  27.2\nAvg.  #  turns  j.  in  session  k  21.6\nAvg.  #  tokens.  conversation  h  16,618.1\nAvg.  #  tokens.  dialogue  hkj  of  turn  j  in  session  k  29.8\nAvg.  #  tokens.  observation  okj  of  turn  j  in  session  k  19.2\nAvg.  #  tokens.  summary  wk  of  session  k  132.4\nQA  Benchmark  Statistics\n#  questions.  single-hop  retrieval  841  (42.3%)\n#  questions.  multi-hop  retrieval  282  (14.2%)\n#  questions.  temporal  reasoning  321  (16.1%)\n#  questions.  open  domain  knowledge  96  (4.8%)\n#  questions.  adversarial  446  (22.4%)\nTotal.  #  questions.  1,986\nEvent  Summarization  Statistics\nAvg.  #  ground  truth  events.  in  conversation  h  35.8\nAvg.  #  tokens.  event  summary  1042.7\nMulti-modal  Dialogue  Generation  Statistics\nAvg.  #  images.  in  conversation  h  91.2\nTable  5:  Dataset  Statistics  of  conversation  and  corre-",
+      "label": "Table 5"
+    },
+    {
+      "bid": "b116",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "Let's  write  a  graph  representing  events  that  occur  in  a  person's  life  based  on  a  short  summary  of  their \npersonality.  Nodes  represent  events  and  edges  represent  the  influence  of  past  sub-events  on  a  current  event.\n-  The  graph  is  represented  in  the  form  of  a  json  list. \n-  Each  entry  is  a  dictionary  containing  the  following  keys:  \"event\",  “date\",  \"caused_by\",  \"id\". \n-  The  \"event\"  field  contains  a  short  description  of  the  event. \n-  The  “date\"  field  contains  a  date.\n-  The  \"id\"  field  contains  a  unique  identifier  for  the  event.\n-  The  \"caused_by\"  field  represents  edges  and  is  a  list  of  \"id\"  of  existing  events  that  have  caused  this  event. \nEvents  in  the  \"caused_by\"  field  should  occur  on  dates  before  the  event  they  have  caused.  Generate  as  many \ncausal  connections  as  possible.\n-  An  example  of  a  causal  effect  is  when  the  event  \"started  a  vegetable  garden\"  causes  \"harvested  tomatoes\"."
+    },
+    {
+      "bid": "b117",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "-  Events  can  be  positive  or  negative  life  events.\nFor  the  following  input  personality,  generate  three  independent  events  E1,  E2  and  E3  aligned  with  their \npersonality.  Events  can  be  positive  or  negative  life  events  and  should  reflect  evolution  in  the  person's \nrelationships,  state  of  mind,  personality  etc.\nFor  the  following  input  personality,  generate  new  events  that  are  caused  by  one  or  more  EXISTING  events.  Events \ncan  be  positive  or  negative  life  events  and  should  reflect  evolution  in  the  person's  relationships,  state  of \nmind,  personality  etc.  Do  not  repeat  existing  sub-events.  Start  and  end  your  answer  with  a  square  bracket."
+    },
+    {
+      "bid": "b118",
+      "kind": "caption",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "Figure  6:  Prompts  for  temporal  event  graph  generation.  The  prompt  used  to  generate  complete  personas  for  the",
+      "label": "Figure 6"
+    },
+    {
+      "bid": "b119",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "LLMs  in  our  conversation  generation  pipeline  (top)  and  examples  of  personas  present  in  the  LOCOMO  dataset."
+    },
+    {
+      "bid": "b120",
+      "kind": "caption",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "Figure  7:  Temporal  Event  Graph  G  Creation.  Each  event  is  generated  in  accordance  with  the  specified  persona  p",
+      "label": "Figure 7"
+    },
+    {
+      "bid": "b121",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "and  causal  connections  l  between  events  are  depicted  to  illustrate  the  casual  relationships  among  them.\nerated  using  BLIP-2  (Li  et  al.,  2023b),  and  using\nstate-of-art  LLMs  to  reason  over  natural  language\ntext  interleaved  with  image  captions.  Hence,  our\nexperiments  for  the  question  answering  and  event\nsummarization  tasks  are  conducted  using  LLMs.\nWe  use  the  images  directly  only  for  experiments  on\nthe  multimodal  dialog  generation  task.\nQuestion  Answering.  We  carry  out  experiments\nusing  three  distinct  methodologies:  (1)  Base  in-\nvolves  utilizing  LLMs  to  directly  conduct  the  task\nwithin  a  constrained  context.  The  task  description\ncomes  after  the  dialogue  history.  To  accommo-\ndate  the  restricted  context  window  size,  earlier  di-\nalogues  are  omitted;  (2)  Long-context  employs\nLLMs  with  an  extended  context  window  to  ex-\npose  the  models  to  as  much  dialogue  context  as"
+    },
+    {
+      "bid": "b122",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "possible;  (3)  Retrieval-augmented  Generation\n(RAG)  involves  retrieving  relevant  context  from  a\ndatabase  of  dialog  history,  observations,  or  session-\nlevel  summaries.  Observations  are  assertions  about\neach  speaker  extracted  from  the  dialog  history  as\ndescribed  in  §3.3,  see  an  example  in  Figure  9.\nSession-level  summaries  are  concise  summaries\nof  the  conversation  that  takes  place  in  each  ses-\nsion,  see  an  example  in  Figure  8.  For  the  retrieval\nmodel,  we  employ  DRAGON  (Lin  et  al.,  2023).  To\nassess  the  effectiveness  in  practical  scenarios  for\nLong-context  and  RAG,  we  draw  comparisons  us-\ning  variants  of  gpt-3.5-turbo.  We  do  not  report\nthe  performance  of  long-context  fine-tuned  open-\nsource  models  (Chen  et  al.,  2023)  or  those  utilizing\nsliding  window  (Bertsch  et  al.,  2023;  Dao  et  al.,\n2022)  due  to  the  variability  inherent  across  differ-\nent  open-source  models  and  the  potential  reduction"
+    },
+    {
+      "bid": "b123",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 16,
+      "text": "in  their  capability  on  shorter  context.\nEvent  Summarization.  We  present  experiments\nconducted  in  two  distinct  configurations.  We  use\nboth  the  Base  and  Long-context  setups  from  the\n13866"
+    },
+    {
+      "bid": "b124",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "In  previous  interactions,  {previous_summary}.  The  current  time  and  date  are  {current_date_and_time}.  \n{speaker_1_name}  and  {speaker_2_name}  talked  today  and  had  the  following  conversation:  {session}  Summarize  the \ninteractions  between  {speaker_1_name}  and  {speaker_2_name}  so  far.  Include  key  details  about  both  speakers  and \ninclude  time  references  wherever  possible.\nHey  Caroline,  since  we  last  chatted,  I've  had  a  lot  of  things \nhappening  to  me.  I  ran  a  charity  race  for  mental  health  last \nSaturday  –  it  was  really  rewarding.  Really  made  me  think \nabout  taking  care  of  our  minds.\nThanks,  Caroline!  The  event  was  really  thought-provoking. \nI'm  starting  to  realize  that  self-care  is  really  important.  It's  a \njourney  for  me,  but  when  I  look  after  myself,  I'm  able  to \nbetter  look  after  my  family.\nThat  charity  race  sounds  great,  Mel!  Making  a  difference  & "
+    },
+    {
+      "bid": "b125",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "raising  awareness  for  mental  health  is  super  rewarding  -  I'm \nreally  proud  of  you  for  taking  part!\nI  totally  agree,  Melanie.  Taking  care  of  ourselves  is  so \nimportant  -  even  if  it's  not  always  easy.  Great  that  you're \nprioritizing  self-care.\n1:14  pm  on  25  May,  2023\n Caroline  and  Melanie  are  old  acquaintances  who  catch  up  with  each  other.  Caroline \nattended  an  LGBTQ  support  group  that  she  found  powerful,  particularly  inspired  by  the \ntransgender  stories.  The  support  group  has  made  her  feel  accepted  and  courageous  to \nembrace  herself.  She  plans  to  continue  her  education  and  explore  career  options  in \ncounseling  or  mental  health  to  support  others  with  similar  issues.  Melanie  compliments \nCaroline's  empathy  and  shares  a  photo  of  her  own  painting,  highlighting  how  painting  is \na  great  way  to  express  herself  and  relax.  They  both  agree  that  taking  care  of  oneself "
+    },
+    {
+      "bid": "b126",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "and  expressing  emotions  are  important.  Melanie  mentions  that  she  is  going  swimming \nwith  her  kids.\nCaroline  and  Melanie  have  been  reconnecting  as  friends.  Caroline  has  been  inspired  by \nattending  an  LGBTQ  support  group  and  is  now  considering  a  career  in  counseling  or \nmental  health.  Melanie,  on  the  other  hand,  finds  her  artistic  outlet  through  painting  and \nemphasizes  the  importance  of  self-care.  Caroline  supports  Melanie's  involvement  in  a \ncharity  race  for  mental  health.  They  both  express  the  importance  of  taking  care  of \nthemselves  and  their  families.  Melanie  shares  her  plans  for  me-time  and  mentions  going \nswimming  with  her  kids.  Caroline  reveals  her  dream  of  adopting  children  and  shares  her \nresearch  on  adoption  agencies.  Melanie  compliments  Caroline's  kindness  and \nencourages  her  in  the  adoption  process.  Caroline  expresses  her  gratitude  for  the "
+    },
+    {
+      "bid": "b127",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "support  she  has  received  and  her  determination  to  create  a  loving  home  for  children."
+    },
+    {
+      "bid": "b128",
+      "kind": "caption",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "Figure  8:  Prompt  for  generating  conversation  summaries.  The  prompt  used  to  iteratively  generate  a  summary",
+      "label": "Figure 8"
+    },
+    {
+      "bid": "b129",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "for  the  current  session  by  conditioning  on  summary  from  preceding  sessions  and  the  raw  conversation  logs  of  the\ncurrent  session  (top);  and  an  example  of  inputs  for  the  prompt  and  corresponding  output  summary  of  a  session  from\nthe  LOCOMO  dataset.\nquestion  answering  task,  but  we  refrained  from  in-\ncluding  RAG  since  summarization  requires  a  com-\nprehensive  understanding  of  the  entire  dialogue,\nrather  than  just  retrieving  a  specific  portion.  A  no-\ntable  distinction  in  our  approach,  compared  to  the\nquestion-answering  task,  lies  in  our  handling  of  the\ncontext.  Specifically,  we  employ  an  iterative  pro-\ncess  of  creating  a  summary  of  a  preceding  session\nand  then  use  that  summary  as  a  basis  to  generate  the\nsummary  for  the  subsequent  session  (Chang  et  al.,\n2023).  Further,  we  use  a  single  in-context  demon-\nstration  of  input  and  output  to  guide  the  model"
+    },
+    {
+      "bid": "b130",
+      "kind": "text",
+      "section": "C.1 Baselines",
+      "page": 17,
+      "text": "toward  selecting  only  significant  life  events  for  the\nsummary.\nMulti-modal  Dialogue  Generation.  For  evalu-\nating  multi-modal  dialogue  generation,  we  train\nMiniGPT-5  (Zheng  et  al.,  2023)  on  50  conversa-\ntions  generated  using  our  automated  pipeline  (with-\nout  human  filtering)  as  detailed  in  §3.  Three  dis-\ntinct  versions  of  the  model  were  developed,  each\nwith  varying  training  data:  (1)  Base  trains  on  pre-\nceding  dialogue  turns;  (2)  +  summary  trains  on\nboth  prior  dialogue  turns  and  a  global  summary\nof  the  ongoing  conversation;  (3)  +  observation\ntrains  on  both  preceding  dialogue  turns  and  rele-\nvant  observations  retrieved  from  the  conversation\nhistory.  For  each  of  these  models,  we  started  with\na  MiniGPT-5  checkpoint  pretrained  on  the  MMDi-\nalog  dataset  (Feng  et  al.,  2022)."
+    },
+    {
+      "bid": "b131",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 17,
+      "text": "C.2  Implementation  Details\nWe  use  OpenAI  API,  Gemini  API,  Claude  API\nand  Huggingface  (Wolf  et  al.,  2020),  as  of  May\n2024,  with  specific  settings  of  temperature  set  to\n0  and  topp  set  to  1  for  evaluation  of  the  LOCOMO\nbenchmark.  All  experiments,  including  those  for\nRAG-based  models,  MiniGPT-5  training,  and  in-\nference,  are  conducted  on  an  Nvidia  A6000  server\nwith  FP32.  We  report  results  from  a  single  infer-\nence  run  for  each  model  in  our  experiments.  For\nMiniGPT-5,  we  used  the  hyperparameters  recom-\nmended  in  the  original  codebase  and  trained  our\nmodels  for  10  epochs,  which  took  approximately\n30  hours  on  a  single  A6000  GPU.\nWe  use  the  default  implementations  of  BLEU11,\nROUGE12,  BertScore  13,  FactScore  14  metrics  in\ntheir  respective  Python  packages  in  our  evaluation\nprotocol.\n11https://www.nltk.org/_modules/nltk/translate/\nbleu_score.html\n12https://pypi.org/project/rouge/"
+    },
+    {
+      "bid": "b132",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 17,
+      "text": "13https://pypi.org/project/bert-score/\n14https://github.com/shmsw25/FActScore\n13867"
+    },
+    {
+      "bid": "b133",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 18,
+      "text": "Write  a  concise  and  short  list  of  all  possible  OBSERVATIONS  about  each  speaker  that  can  be  gathered  from  the \nCONVERSATION.  Each  observation  should  contain  a  piece  of  information  about  the  speaker.  The  OBSERVATIONS  should \nbe  objective  factual  information  about  the  speaker  that  can  be  used  as  a  database  about  them.  Avoid  abstract \nobservations  about  the  dynamics  between  the  two  speakers  such  as  'speaker  is  supportive',  'speaker  appreciates' \netc.  Do  not  leave  out  any  information  from  the  CONVERSATION.\nHey  Mel!  Good  to  see  you!  How  have  you  been?\nI  went  to  a  LGBTQ  support  group  yesterday  and  it \nwas  so  powerful.\nThe  support  group  has  made  me  feel  accepted  and \ngiven  me  courage  to  embrace  myself.\nHey  Caroline!  Good  to  see  you!  I'm  swamped  with  the \nkids  &  work.  What's  up  with  you?  Anything  new?\nWow,  that's  cool,  Caroline!  What  happened  that  was "
+    },
+    {
+      "bid": "b134",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 18,
+      "text": "so  awesome?  Did  you  hear  any  inspiring  stories?\nWow,  love  that  painting!  So  cool  you  found  such  a \nhelpful  group.  What's  it  done  for  you?\nThe  transgender  stories  were  so  inspiring!  I \nwas  so  happy  and  thankful  for  all  the  support.\n1:56  pm,  May  8,  2023\n•  Caroline  attended  an  LGBTQ  support  group  and  found  it  powerful.\n•  The  transgender  stories  at  the  support  group  were  inspiring  to \nCaroline.\n•  The  support  group  has  made  Caroline  feel  accepted  and  given  her \ncourage  to  embrace  herself.\n•  Caroline  is  continuing  her  education  and  exploring  career  options.\n•  Caroline  is  interested  in  counseling  or  working  in  mental  health  to \nsupport  those  with  similar  issues.\nCaroline\n•  Melanie  is  busy  with  kids  and  work.\n•  Melanie  thinks  Caroline's  attendance  at  the  LGBTQ  support  group \nis  cool.\n•  Melanie  created  a  painting  of  a  lake  sunrise  that  is  special  to  her."
+    },
+    {
+      "bid": "b135",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 18,
+      "text": "•  Painting  is  a  way  for  Melanie  to  express  her  feelings  and  get \ncreative.\n•  Melanie  is  going  swimming  with  the  kids.\nMelanie"
+    },
+    {
+      "bid": "b136",
+      "kind": "caption",
+      "section": "C.2 Implementation Details",
+      "page": 18,
+      "text": "Figure  9:  Prompts  for  generating  observations  from  conversations.  The  prompt  used  to  generate  observations",
+      "label": "Figure 9"
+    },
+    {
+      "bid": "b137",
+      "kind": "text",
+      "section": "C.2 Implementation Details",
+      "page": 18,
+      "text": "from  a  conversation  (top);  and  an  example  of  inputs  for  the  prompt  and  corresponding  output  observations  for  a\nsession  from  the  LOCOMO  dataset."
+    },
+    {
+      "bid": "b138",
+      "kind": "text",
+      "section": "D Results",
+      "page": 18,
+      "text": "D  Results"
+    },
+    {
+      "bid": "b139",
+      "kind": "text",
+      "section": "D.1 Event Summarization Task",
+      "page": 18,
+      "text": "D.1  Event  Summarization  Task\nSee  an  example  of  the  five  broad  categories  of  event\nsummarization  errors  made  by  LLMs,  outlined  in\nSection  6.2,  in  Table  6."
+    },
+    {
+      "bid": "b140",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 18,
+      "text": "D.2  Multimodal  Dialog  Generation  Task\nResults  from  evaluation  of  various  version  of\nMiniGPT-5  model  on  the  multimodal  dialog  gener-\nation  task  in  the  LOCOMO  benchmark  is  shown  in\nTable  7.\n13868"
+    },
+    {
+      "bid": "b141",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "→\nLet's  write  short  image  search  queries  from  textual  descriptions  of  photos  shared  by  a  user. \nQueries  should  not  include  names  of  people,  years  and  other  irrelevant  details.  For  example:\nInput:  That  sounds  relaxing,  Jeremy!  As  for  video  game  suggestions,  have  you  ever  tried  \"The  Legend \nof  Zelda:  Breath  of  the  Wild\"?  It's  an  open-world  adventure  game  that  I  absolutely  love.  [shares  a \nphoto  of  Link  standing  in  front  of  a  breathtaking  landscape]  Have  a  look  at  this  stunning  view!\nOutput:  the  legend  of  zelda:  breath  of  wild  link  landscape\nInput:  {generated_image_caption}\nOutput: \n→\n{speaker_1_persona} \n{speaker_2_persona}\n{speaker_1_name}  says,  {current_turn},  and  shares  a  photo  of  {shared_image_caption_blip2}.  Write \nthe  most  natural  question  or  comment  {speaker_2_name}  can  include  in  their  response."
+    },
+    {
+      "bid": "b142",
+      "kind": "caption",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "Figure  10:  Prompts  for  image-sharing  and  image-response  behavior.  The  prompt  used  to  convert  a  caption",
+      "label": "Figure 10"
+    },
+    {
+      "bid": "b143",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "generated  by  the  virtual  agent  into  an  image  query  for  the  web-based  image  crawler  in  our  pipeline  (top),  and  the\nprompt  used  to  generate  a  response  grounded  in  the  image  shared  by  a  virtual  agent  during  a  conversation  as  well  as\nthe  personas  of  the  respective  speakers  (bottom).\nError  Type  Explanation  Ground  truth  event  or  relevant  dialogs  Predicted  event\nMissing\ninformation\nKey  details  about  event  are  omitted  because\nthe  model  fails  to  make  causal  and  temporal\nconnections  over  a  long  conversation.\nJoanna  submits  her  third  screenplay  on  loss,  identity,  and\nconnection  to  a  film  contest\nJoanna  submits  her  recent\nscreenplay  to  a  film  contest.\nHallucination  Non-existent  details  or  details  from  a\ndifferent  event  are  padded  onto  an  event\nN:  ‘The  gaming  party  was  a  great  success!’\nN:  ‘...  said  they’d  want  to  do  it  again  next  month!’\nN:  ‘On  another  note,  I  made  vegan  ice  cream  ...’"
+    },
+    {
+      "bid": "b144",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "Nate’s  vegan  ice  cream  is  a  huge\nsuccess  and  people  want  to  do  it\nagain  next  month.\nMisunder-\n-standing  of\ndialog  cues\ne.g.,  model  confuses  a  light-hearted\nstatement  from  a  speaker  as  a  serious\nstatement\nJ:  ‘..  these  trails  that  made  me  feel  like  writing  a  drama.’\nN:  ‘..  go  together  ..  Maybe  I’ll  start  to  think  of  a  drama\nmyself  and  write  a  screenplay  ...’\nJ:  ‘Haha,  now  that  would  be  something!  ...’\nNate  considers  writing  his  own\ndrama  screenplay.\nSpeaker\nattribution\nEvent  is  attributed  to  the  wrong  speaker  Nate  invites  Joanna  to  try  his  homemade  lactose-free  ice\ncream.\nJoanna  invites  Nate  to  her  home  to\ntry  her  dairy-free  ice  cream  recipe.\nSaliency  Unimportant  interactions  in  the  conversation\nare  considered  significant  by  model\nN:  Hey  Joanna,  what’s  been  up  since  we  last  chatted?\nHow’s  it  going?\nNate  asks  Joanna  how  she  has  been\nshe  they  last  talked."
+    },
+    {
+      "bid": "b145",
+      "kind": "caption",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "Table  6:  Taxonomy  of  errors  in  LLM-generated  event  summaries.  Five  types  of  errors  predominantly  occur  in",
+      "label": "Table 6"
+    },
+    {
+      "bid": "b146",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "the  event  summaries  generated  by  LLMs.  Examples  are  based  on  predictions  from  gpt-3.5-turbo.\nCategory  top-  k  BLEU-1/2  Rouge-L  MM-R\nBase  -  56.4  /  31.8  11.6  54.2\n+  summary  1  57.2  /  31.6  11.9  54.7\n+  summary  2  56.6  /  30.9  11.7  54.1\n+  summary  5  56.2  /  30.5  11.5  54.0\n+  observation  5  58.7  /  32.2  12.6  55.8\n+  observation  10  58.1  /  32.1  12.0  55.1\n+  observation  25  57.8  /  31.6  11.8  54.9"
+    },
+    {
+      "bid": "b147",
+      "kind": "caption",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "Table  7:  Multi-modal  dialogue  generation  perfor-",
+      "label": "Table 7"
+    },
+    {
+      "bid": "b148",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "mance  comparison  between  different  training  variants\nof  MiniGPT-5.  The  optimal  performance  is  shown  in\nbold.\n13869"
+    },
+    {
+      "bid": "b149",
+      "kind": "table",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "N:  ‘On  another  note,  I  made  vegan  ice  cream  ...’\nNate’s  vegan  ice  cream  is  a  huge\nsuccess  and  people  want  to  do  it\nagain  next  month.\nMisunder-\n-standing  of\ndialog  cues\ne.g.,  model  confuses  a  light-hearted\nstatement  from  a  speaker  as  a  serious\nstatement\nJ:  ‘..  these  trails  that  made  me  feel  like  writing  a  drama.’\nN:  ‘..  go  together  ..  Maybe  I’ll  start  to  think  of  a  drama\nmyself  and  write  a  screenplay  ...’\nJ:  ‘Haha,  now  that  would  be  something!  ...’\nNate  considers  writing  his  own\ndrama  screenplay.\nSpeaker\nattribution\nEvent  is  attributed  to  the  wrong  speaker  Nate  invites  Joanna  to  try  his  homemade  lactose-free  ice\ncream.\nJoanna  invites  Nate  to  her  home  to\ntry  her  dairy-free  ice  cream  recipe.\nSaliency  Unimportant  interactions  in  the  conversation\nare  considered  significant  by  model\nN:  Hey  Joanna,  what’s  been  up  since  we  last  chatted?\nHow’s  it  going?\nNate  asks  Joanna  how  she  has  been\nshe  they  last  talked.\nTable  6:  Taxonomy  of  errors  in  LLM-generated  event  summaries.  Five  types  of  errors  predominantly  occur  in",
+      "label": "Table 6"
+    },
+    {
+      "bid": "b150",
+      "kind": "table",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 19,
+      "text": "N:  Hey  Joanna,  what’s  been  up  since  we  last  chatted?\nHow’s  it  going?\nNate  asks  Joanna  how  she  has  been\nshe  they  last  talked.\nTable  6:  Taxonomy  of  errors  in  LLM-generated  event  summaries.  Five  types  of  errors  predominantly  occur  in\nthe  event  summaries  generated  by  LLMs.  Examples  are  based  on  predictions  from  gpt-3.5-turbo.\nCategory  top-  k  BLEU-1/2  Rouge-L  MM-R\nBase  -  56.4  /  31.8  11.6  54.2\n+  summary  1  57.2  /  31.6  11.9  54.7\n+  summary  2  56.6  /  30.9  11.7  54.1\n+  summary  5  56.2  /  30.5  11.5  54.0\n+  observation  5  58.7  /  32.2  12.6  55.8\n+  observation  10  58.1  /  32.1  12.0  55.1\n+  observation  25  57.8  /  31.6  11.8  54.9\nTable  7:  Multi-modal  dialogue  generation  perfor-",
+      "label": "Table 7"
+    },
+    {
+      "bid": "b151",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 20,
+      "text": "..  Oh,  and  I'm \nplanning  my  solo  trip \nto  five  countries! \nExciting  stuff.\nWow,  Debra!  5 \ncountries,  awesome! \nWhere're  you  headed? \nNeed  help  planning  or \nany  tips?  Count  me  in!\n..  Where'd  you  get  it?  …\nRemove  or  substitute  irrelevant \nimages\nMy  grandma \nsent  me  a \npostcard  from \nParis  years  ago.\nThanks  Joe!  I  got  the \npostcard  from  an  antique \nshop…\nThanks  Joe!  My \ngrandmother  got  the \npostcard  from  an  antique \nshop…\nEdit  inconsistent  dialogs\nEvent:  Joseph  participates  in  a \nphotography  workshop  and  improves \nhis  photography  skills.\n..  I  did  a  photoshoot  last \nFriday  and  learned  some \nnew  tricks.  ..\n..  I  participated  in  a \nphotography  workshop  last \nFriday  and  learned  some \nnew  tricks.  ..\nEdit  dialogs  to  follow  event  graph\n..  Anything  new  at  work  or \nfun  for  the  weekend?"
+    },
+    {
+      "bid": "b152",
+      "kind": "caption",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 20,
+      "text": "Figure  11:  Example  of  edits  made  by  annotators.  Human  annotators  are  instructed  to  make  edits  in  the  LLM-",
+      "label": "Figure 11"
+    },
+    {
+      "bid": "b153",
+      "kind": "text",
+      "section": "D.2 Multimodal Dialog Generation Task",
+      "page": 20,
+      "text": "generated  conversations  to  remove  irrelevant  The  prompt  used  to  generate  complete  personas  for  the  LLMs  in  our\nconversation  generation  pipeline  (top)  and  examples  of  personas  present  in  the  LOCOMO  dataset.\n13870"
+    }
+  ]
+}
