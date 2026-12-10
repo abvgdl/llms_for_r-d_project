@@ -1,0 +1,1594 @@
+{
+  "paper_id": "hcm_124",
+  "title": "Uncertainty Estimation via Hyperspherical Confidence Mapping",
+  "blocks": [
+    {
+      "bid": "b001",
+      "kind": "text",
+      "section": "Title and authors",
+      "page": 1,
+      "text": "UNCERTAINTY ESTIMATION\nVIA HYPERSPHERICAL CONFIDENCE MAPPING\nEunseo Choi\nKAIST\nces302@kaist.ac.kr\nHo-Yeon Kim\nSamsung Electronic Co., Ltd\nhoyn.kim@samsung.com\nJaewon Lee\nSamsung Electronic Co., Ltd\njw0928.lee@samsung.com\nTaeyong Jo\nSamsung Electronic Co., Ltd\nty.jo@samsung.com\nMyungjun Lee\nSamsung Electronic Co., Ltd\nmyung01.lee@samsung.com\nHeejin Ahn\nKAIST\nheejin.ahn@kaist.ac.kr"
+    },
+    {
+      "bid": "b002",
+      "kind": "text",
+      "section": "ABSTRACT",
+      "page": 1,
+      "text": "ABSTRACT\nQuantifying uncertainty in neural network predictions is essential for high-stakes\ndomains such as autonomous driving, healthcare, and manufacturing. While existing approaches often depend on costly sampling or restrictive distributional assumptions, we propose Hyperspherical Confidence Mapping (HCM), a simple\nyet principled framework for sampling-free and distribution-free uncertainty estimation. HCM decomposes outputs into a magnitude and a normalized direction\nvector constrained to lie on the unit hypersphere, enabling a novel interpretation\nof uncertainty as the degree of violation of this geometric constraint. This yields\ndeterministic and interpretable estimates applicable to both regression and classification. Experiments across diverse benchmarks and real-world industrial tasks\ndemonstrate that HCM matches or surpasses ensemble and evidential approaches,\nwith far lower inference cost and stronger confidence–error alignment. Our results\nhighlight the power of geometric structure in uncertainty estimation and position\nHCM as a versatile alternative to conventional techniques."
+    },
+    {
+      "bid": "b003",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "1 INTRODUCTION\nNeural networks have achieved remarkable success across a wide range of domains such as computer vision, natural language processing, and scientific modeling. As these models are increasingly\ndeployed in high-stakes applications, including autonomous driving, medical diagnosis, and semiconductor manufacturing, the reliability of their predictions becomes critical (Kendall & Gal, 2017;\nLakshminarayanan et al., 2017; Esteva et al., 2019). In safety-critical settings, erroneous predictions\ncan lead to severe real-world consequences. Thus, quantifying the uncertainty associated with neural network outputs is not merely desirable but essential for trustworthy AI (Gneiting et al., 2007;\nGuo et al., 2017).\nA widely adopted strategy for uncertainty estimation is the use of sampling-based methods, such\nas Monte Carlo (MC) dropout (Gal & Ghahramani, 2016) and Deep Ensembles (Lakshminarayanan\net al., 2017). These methods approximate predictive uncertainty by performing multiple stochastic\nforward passes or aggregating outputs from several independently trained models. While often\neffective, they incur substantial computational and memory overhead, limiting their practicality in\nreal-time or resource-constrained scenarios (Ahmed et al., 2024)."
+    },
+    {
+      "bid": "b004",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 1,
+      "text": "To avoid repeated sampling, distribution-based methods directly model predictive uncertainty\nthrough parametric families such as Gaussian regression (Kendall & Gal, 2017), Dirichlet-based\nclassification (Malinin & Gales, 2018), and evidential learning (Amini et al., 2020). These ap"
+    },
+    {
+      "bid": "b005",
+      "kind": "text",
+      "section": "Version stamp",
+      "page": 1,
+      "text": "arXiv:2605.05964v2 [cs.LG] 28 May 2026"
+    },
+    {
+      "bid": "b006",
+      "kind": "table",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "Table 1: Comparison of uncertainty estimation methods\nMethod | Sampling-free | Dist-free | Real-time | Task-agnostic | Interpretable\nSampling | ✗ | ✓ | ✗ | ✓ | ✗\nDistribution | ✓ | ✗ | ✓ | ✓ | –\nInterval | ✓ | ✗ | ✓ | ✓ | –\nSimilarity | ✓ | ✓ | ✓ | ✗ | ✓\nHCM (ours) | ✓ | ✓ | ✓ | ✓ | ✓",
+      "label": "Table 1"
+    },
+    {
+      "bid": "b007",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "proaches provide deterministic inference but rely on strong distributional priors (e.g., Gaussian or\nDirichlet) that may fail to capture multimodal or complex forms of uncertainty."
+    },
+    {
+      "bid": "b008",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "In contrast, interval-based methods construct prediction intervals that contain the true value with\na prescribed probability. Quantile Regression (Koenker, 2005) and Lower Upper Bound Estimation (Khosravi et al., 2011) estimate interval bounds without explicit distributional assumptions,\nwhile conformal prediction (Vovk et al., 2005; Shafer & Vovk, 2008) ensures statistically valid coverage for arbitrary models. However, these methods often require multiple quantile outputs, carefully designed objectives, and typically guarantee only marginal rather than per-sample coverage.\nFinally, similarity-based methods estimate uncertainty from feature-space similarity or density. Examples include distance-based approaches (Van Amersfoort et al., 2020; Mukhoti et al., 2023),\nenergy-based approaches (Liu et al., 2020), and recent similarity-driven uncertainty methods proposed in text classification (Gong et al., 2022; Kotelevskii et al., 2022; Vazhentsev et al., 2023).\nAlthough effective for classification, these approaches rely on class prototypes or density estimation\nand therefore do not extend naturally to regression."
+    },
+    {
+      "bid": "b009",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "In this work, we introduce a new uncertainty estimation framework called Hyperspherical Confidence Mapping (HCM). Our method avoids both sampling and distributional assumptions while\nmaintaining high interpretability, computational efficiency, and task-agnostic applicability. HCM\ndecomposes the model output into two components: a magnitude term R, defined as the output\nnorm, and a direction vector d, obtained by normalizing with R so that ∥d∥ = 1. This decomposition is not a mere heuristic, but a reformulation of the original unconstrained prediction problem\ninto a constrained optimization problem under the unit-norm constraint on d."
+    },
+    {
+      "bid": "b010",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "We interpret the violation of this hyperspherical constraint — deviations from the unit norm — as\na measure of predictive uncertainty. This geometric interpretation naturally integrates into end-to-end training, enabling a confidence representation grounded in constraint satisfaction. By directly\nexploiting this formulation, HCM provides deterministic and interpretable uncertainty estimates\nwithout relying on distributional priors and repeated sampling. As summarized in Table 1, HCM\nuniquely combines sampling-free, distribution-free, task-agnostic, and real-time properties in a single framework, making it applicable to both regression and classification and scalable to real-world\ndeployment. To facilitate reproducibility, we make the source code for our CIFAR-10, Two-Moons,\nand 1D regression experiments publicly available at https://github.com/Abandoned-Puppy/HCM.\nOur contributions."
+    },
+    {
+      "bid": "b011",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "• We propose Hyperspherical Confidence Mapping (HCM), a novel uncertainty estimation\nframework that is sampling-free, distribution-free, and task-agnostic."
+    },
+    {
+      "bid": "b012",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "• We establish theoretical foundations by reformulating prediction as a constrained optimization problem and interpreting constraint violations as uncertainty, which is provably related\nto prediction error."
+    },
+    {
+      "bid": "b013",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "• We validate HCM extensively on classification and regression datasets, demonstrating superior calibration, confidence–error alignment, and competitive out-of-distribution detection compared to existing baselines."
+    },
+    {
+      "bid": "b014",
+      "kind": "text",
+      "section": "1 Introduction",
+      "page": 2,
+      "text": "• Beyond benchmarks, we showcase the applicability of HCM in real-world semiconductor\nmanufacturing tasks, highlighting its scalability and practical impact."
+    },
+    {
+      "bid": "b015",
+      "kind": "text",
+      "section": "2 METHOD",
+      "page": 3,
+      "text": "2 METHOD\nIn this section, we present the details of our proposed method and demonstrate that our geometric\nformulation provides reliable and interpretable estimates of prediction error."
+    },
+    {
+      "bid": "b016",
+      "kind": "text",
+      "section": "2.1 PROBLEM FORMULATION",
+      "page": 3,
+      "text": "2.1 PROBLEM FORMULATION\nWe denote the input by x ∈ X ⊆ R\nD∗\nand the corresponding target by y ∈ R\nD. For classification\nwith C classes, we set D = C, representing the target as a one-hot vector in R\nD. The network\noutput fθ(x) ∈ R\nD is trained to regress toward this target, and the predicted class is obtained\nvia arg max fθ(x). Thus both regression and classification are treated within the same regression\nframework in R\nD. The goal is not only to produce accurate predictions yˆ = fθ(x), but also to\nquantify the associated uncertainty in a deterministic and efficient way."
+    },
+    {
+      "bid": "b017",
+      "kind": "text",
+      "section": "2.2 HYPERSPHERICAL DECOMPOSITION",
+      "page": 3,
+      "text": "2.2 HYPERSPHERICAL DECOMPOSITION\nWe propose Hyperspherical Decomposition, a novel approach that separates a model’s output into\na scaler magnitude R and a unit-norm direction vector d. Given a target y ∈ R\nD, we reformulate\nit as y = Rd, where R ∈ R\n+, d ∈ R\nD, and ∥d∥2 = 1. Our model is trained to predict these\ntwo components, Rˆ and ˆd, to form the final prediction yˆ = Rˆ ˆd. This decomposition is not a mere\nheuristic but a principled way to impose a geometric constraint that is both unbiased and priorfree. While other constraints can break the inherent symmetry between output dimensions and\ninject directional biases, our hyperspherical decomposition ensures that all dimensions are treated\nequally, leading to a geometrically consistent representation. For scalar regression (D = 1), we\nembed the target into a minimal D = 2 space via duplication, yexp = (y, y), enabling the same\ndecomposition without modifying the core formulation."
+    },
+    {
+      "bid": "b018",
+      "kind": "text",
+      "section": "2.2 HYPERSPHERICAL DECOMPOSITION",
+      "page": 3,
+      "text": "This formulation is distinct from prior hyperspherical approaches for text calibration, such as (Gong\net al., 2022), which apply a hyperspherical constraint only to the classification logits. In contrast, we\ndecompose the target itself into a magnitude–direction pair and derive uncertainty from violations\nof this geometric constraint, enabling a unified treatment of both regression and classification."
+    },
+    {
+      "bid": "b019",
+      "kind": "text",
+      "section": "2.3 UNCERTAINTY AND CONSTRAINT VIOLATION",
+      "page": 3,
+      "text": "2.3 UNCERTAINTY AND CONSTRAINT VIOLATION\nIn machine learning, prediction problems are typically formulated as an unconstrained optimization\nproblem. With our decomposition, we reformulate it as a constrained optimization problem\nmin\nR, ˆ dˆ\nL(Rˆ ˆd, y) subject to ∥\nˆd∥2 = 1. (1)\nThis is the primal formulation, where the direction vector ˆd is required to lie on the unit hypersphere.\nIn practice, we do not enforce this condition as a hard constraint. Since the ground-truth d satisfies\n∥d∥2 = 1, the training objective inherently drives ˆd toward the unit norm as it learns to approximate\nd. Thus, ˆd may still deviate slightly from the hyperspherical surface, and such deviations serve as\ninformative signals of prediction reliability. We define the uncertainty score as\nu(x) := Rˆ(x)"
+    },
+    {
+      "bid": "b020",
+      "kind": "text",
+      "section": "2.3 UNCERTAINTY AND CONSTRAINT VIOLATION",
+      "page": 3,
+      "text": "∥\nˆd(x)∥2 − 1"
+    },
+    {
+      "bid": "b021",
+      "kind": "text",
+      "section": "2.3 UNCERTAINTY AND CONSTRAINT VIOLATION",
+      "page": 3,
+      "text": ", (2)\nwhich directly measures the degree of constraint violation in the output direction. This score is\ncomputed deterministically from the model output without requiring sampling, labels, or auxiliary\nnetworks, making it efficient and lightweight."
+    },
+    {
+      "bid": "b022",
+      "kind": "text",
+      "section": "2.3 UNCERTAINTY AND CONSTRAINT VIOLATION",
+      "page": 3,
+      "text": "Notation. Throughout this section, let the ground truth be y = Rd with ∥d∥2 = 1, and the\nprediction be yˆ = Rˆ ˆd. Define the errors ey := ˆy − y, ed := ˆd − d, and eR := Rˆ − R. For\nsimplicity, we write Rˆ and ˆd when the input x is clear from context, and use Rˆ(x) and ˆd(x) when\nwe need to make the dependence explicit."
+    },
+    {
+      "bid": "b023",
+      "kind": "text",
+      "section": "2.4 TRAINING OBJECTIVE",
+      "page": 3,
+      "text": "2.4 TRAINING OBJECTIVE\nWe minimize the total loss\nLtotal = ϕd"
+    },
+    {
+      "bid": "b024",
+      "kind": "text",
+      "section": "2.4 TRAINING OBJECTIVE",
+      "page": 3,
+      "text": "R ∥ed∥2\n\u0001\n+ ϕR"
+    },
+    {
+      "bid": "b025",
+      "kind": "text",
+      "section": "2.4 TRAINING OBJECTIVE",
+      "page": 3,
+      "text": "eR\n\u0001\n+ λnorm ϕnorm\n∥\nˆd∥2 − 1"
+    },
+    {
+      "bid": "b026",
+      "kind": "text",
+      "section": "2.4 TRAINING OBJECTIVE",
+      "page": 3,
+      "text": "\u0001\n. (3)"
+    },
+    {
+      "bid": "b027",
+      "kind": "text",
+      "section": "2.4 TRAINING OBJECTIVE",
+      "page": 4,
+      "text": "The first two terms supervise the direction and magnitude, respectively, while the last term softly\nenforces the unit-norm constraint with weight λnorm. Here, each ϕ⋆(·) denotes a member of the same\nloss family (e.g., power-p, Huber, or smooth-ℓ1), providing a unified formulation that generalizes\nbeyond the squared loss. This design allows the loss to flexibly adapt its curvature or robustness\nwhile maintaining consistent treatment across the direction, magnitude, and norm components.\nConnection with the primal problem. This objective can be viewed as a soft relaxation of the\nconstrained formulation in (1), with the norm penalty acting as the regularizer. Compared to the\nexact expansion of (1), which is given in Appendix A.3, it simplifies the coupling between the\nmagnitude Rˆ and the direction ˆd, resulting in more stable optimization."
+    },
+    {
+      "bid": "b028",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "2.5 THEORETICAL MOTIVATION\nThe hyperspherical decomposition induces a geometric consistency constraint ∥\nˆd(x)∥2 ≈ 1, and\nviolations of this constraint provide information about how reliably the model predicts a given input.\nRather than attempting to explicitly disentangle epistemic and aleatoric uncertainty, we interpret the\nuncertainty score\nu(x) := Rˆ(x)"
+    },
+    {
+      "bid": "b029",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "∥\nˆd(x)∥2 − 1"
+    },
+    {
+      "bid": "b030",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "as a deterministic indicator of prediction reliability whose behavior reflects both data scarcity and\nintrinsic noise."
+    },
+    {
+      "bid": "b031",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Lower bound on prediction error. We first establish a basic relationship between u(x) and the\nprediction error."
+    },
+    {
+      "bid": "b032",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Proposition 1 (Lower bound on prediction error). Let ϵ :=\n|eR|\nRˆ∥ed∥2\nwith Rˆ∥ed∥2 > 0. Then\n∥ey∥2 ≥ u(x) (1 − ϵ). (4)\nWhen ϵ ≪ 1, the score u(x) acts as a prediction-dependent surrogate for the true error."
+    },
+    {
+      "bid": "b033",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Proof. Since ey = Reˆ\nd + eRd, the triangle and reverse-triangle inequalities give\nRˆ∥ed∥2 − |eR| ≤ ∥ey∥2 ≤ Rˆ∥ed∥2 + |eR|."
+    },
+    {
+      "bid": "b034",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Because Rˆ∥ed∥2 ≥ Rˆ|∥ ˆd∥2 − ∥d∥2| = u(x), the claim follows."
+    },
+    {
+      "bid": "b035",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Remark 1. In typical trained models, the term |eR| is substantially smaller than Rˆ∥ed∥2, so the\nquantity u(x) serves as a reliable indicator of large prediction error: when u(x) is large, the error\n∥ey∥2 must also be large. Thus, u(x) acts as a deterministic lower-bound indicator of prediction\nerror, providing a scale-consistent measure of prediction reliability."
+    },
+    {
+      "bid": "b036",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "This direct and monotonic relationship between u(x) and the minimum achievable error makes the\nscore inherently interpretable: its magnitude has a clear meaning—larger values certify that accurate\nprediction is mathematically unattainable."
+    },
+    {
+      "bid": "b037",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Scale-aware variability under additive noise. To examine how the geometric structure responds\nto input-dependent noise, we also consider a variance-like quantity\nσˆ\n2\n(x) := 1\nD−1\nu(x)\n\u0010\nRˆ(x)(1 + ∥\nˆd(x)∥2)\n\u0011\n,\nwhich combines the lower-bound factor u(x) with an approximate upper-bound factor derived from\nthe predicted magnitude. Although σˆ(x) is not a probabilistic variance, it increases predictably with\nnoise level and provides a deterministic measure of aleatoric variability."
+    },
+    {
+      "bid": "b038",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "Proposition 2 (Behavior under Gaussian noise). If y = g(x) + ξ with zero-mean Gaussian noise of\nvariance σ\n2\n, then\nσˆ\n2\n(x) = σ\n2 + O\n\u0012\n(D + 2)(D + 4)σ\n4\n(D − 1)∥g(x)∥\n2\n2\n\u0013\n."
+    },
+    {
+      "bid": "b039",
+      "kind": "text",
+      "section": "2.5 THEORETICAL MOTIVATION",
+      "page": 4,
+      "text": "The proof, given in Appendix A.4, shows that σˆ(x) tracks the noise level up to higher-order terms.\nOverall, the uncertainty score u(x) and its derived quantities provide a unified, deterministic description of prediction reliability grounded in the geometry of the output space, without requiring\nexplicit epistemic–aleatoric separation."
+    },
+    {
+      "bid": "b040",
+      "kind": "text",
+      "section": "2.6 Experimental Validation",
+      "page": 5,
+      "text": "2.6 EXPERIMENTAL VALIDATION"
+    },
+    {
+      "bid": "b041",
+      "kind": "caption",
+      "section": "2.6 Experimental Validation",
+      "page": 5,
+      "text": "Figure 1: (a) Aleatoric uncertainty is captured in the noisy region (x ∈ [−2, 2]), while epistemic uncertainty appears outside the training domain (x /∈ [−4, 4]). (b) σˆ(x) closely tracks the groundtruth σ(x).",
+      "label": "Figure 1"
+    },
+    {
+      "bid": "b042",
+      "kind": "text",
+      "section": "2.6 Experimental Validation",
+      "page": 5,
+      "text": "We empirically validate the proposed uncertainty estimator on a synthetic regression task\ndesigned to separately capture epistemic and\naleatoric effects. The ground-truth function is\ny = x\n3\n, with training samples drawn from\nx ∈ [−4, 4]. Aleatoric uncertainty is induced\nby adding zero-mean Gaussian noise exclusively\nwithin the interval x ∈ [−2, 2], where the variance increases piecewise-linearly from σ(−2) =\n0 to σ(2) = 20, as shown by the blue line in\nFigure 1(b). Outside this interval, the data are\nnoise-free. Epistemic uncertainty is evaluated by\nprobing predictions beyond the training domain,\ni.e., x /∈ [−4, 4]."
+    },
+    {
+      "bid": "b043",
+      "kind": "text",
+      "section": "2.6 Experimental Validation",
+      "page": 5,
+      "text": "Results. Figure 1(a) shows regression results\nwith predictive confidence bands (±kσˆ(x), k =\n1, 2, 3). Beyond the training domain, the bands\nwiden, reflecting increasing epistemic uncertainty. Within the noisy region x ∈ [−2, 2], the bands align with the scattered observations, indicating that σˆ(x) captures the aleatoric uncertainty. Figure 1(b) further compares the ground-truth\nσ(x) (blue solid) with the estimated σˆ(x) (red dashed), confirming that HCM reliably captures the\ntrue variance."
+    },
+    {
+      "bid": "b044",
+      "kind": "text",
+      "section": "2.7 THRESHOLDING AND PRACTICAL USE OF THE UNCERTAINTY SCORE.",
+      "page": 5,
+      "text": "2.7 THRESHOLDING AND PRACTICAL USE OF THE UNCERTAINTY SCORE."
+    },
+    {
+      "bid": "b045",
+      "kind": "text",
+      "section": "2.7 THRESHOLDING AND PRACTICAL USE OF THE UNCERTAINTY SCORE.",
+      "page": 5,
+      "text": "While the uncertainty score u(x) provides a quantitative indicator of model reliability, using it for\ndecision-making requires a principled way to determine what constitutes “high uncertainty.” In\npractice, an uncertainty score alone is insufficient; users also need a task-dependent criterion that\ndefines when a prediction should be regarded as unreliable. We therefore outline two practical\nstrategies for selecting a threshold on u(x), depending on the structure and requirements of the\ndownstream task."
+    },
+    {
+      "bid": "b046",
+      "kind": "text",
+      "section": "2.7 THRESHOLDING AND PRACTICAL USE OF THE UNCERTAINTY SCORE.",
+      "page": 5,
+      "text": "Tasks with an explicit accuracy or safety tolerance. In many real-world applications—\nparticularly industrial or safety-critical settings—there exists a domain-specific tolerance ε beyond\nwhich prediction errors are considered unacceptable. Since the uncertainty score u(x) provides a\nlower bound on the prediction error, any input satisfying u(x) > ε can be interpreted as violating this\ntolerance. In such cases, the threshold is not arbitrary but is directly determined by the operational\nrequirements of the task."
+    },
+    {
+      "bid": "b047",
+      "kind": "text",
+      "section": "2.7 THRESHOLDING AND PRACTICAL USE OF THE UNCERTAINTY SCORE.",
+      "page": 5,
+      "text": "Tasks without an explicit tolerance. When no predefined error or safety margin is available, a\ndistributional calibration approach can be applied. A simple and effective guideline is to compute\nthe empirical distribution of u(x) on a validation set and select a high quantile (e.g., 95% or 99%)\nas the threshold. This identifies the upper tail of uncertainty values and marks predictions whose\nuncertainty is unusually large compared to typical in-distribution behavior."
+    },
+    {
+      "bid": "b048",
+      "kind": "text",
+      "section": "3 EXPERIMENTS",
+      "page": 5,
+      "text": "3 EXPERIMENTS\nWe conduct a series of experiments to evaluate the effectiveness and generality of our proposed\nHCM-based uncertainty estimation framework. Our experimental goals are threefold:"
+    },
+    {
+      "bid": "b049",
+      "kind": "text",
+      "section": "3 EXPERIMENTS",
+      "page": 5,
+      "text": "• Conceptual Validation: Provide intuitive evidence of how the HCM uncertainty score\nbehaves in relation to decision boundaries."
+    },
+    {
+      "bid": "b050",
+      "kind": "text",
+      "section": "3 EXPERIMENTS",
+      "page": 5,
+      "text": "• Quantitative Benchmarking: Establish competitive performance against representative\nbaselines on classification and regression benchmarks."
+    },
+    {
+      "bid": "b051",
+      "kind": "caption",
+      "section": "3.1 Two Moons",
+      "page": 6,
+      "text": "Figure 2: Two-moons experiment. (a) Representation of ˆd on the unit circle, with ambiguous samples (u(x) > 0.15) shown in red and others in blue. (b) The same samples projected back into the input space. (c) Scatter plot of u(x) against distance to the decision boundary.",
+      "label": "Figure 2"
+    },
+    {
+      "bid": "b052",
+      "kind": "text",
+      "section": "3 EXPERIMENTS",
+      "page": 6,
+      "text": "• Practical Applicability: Assess whether HCM scales to high-dimensional, noisy, and\nsafety-critical industrial data."
+    },
+    {
+      "bid": "b053",
+      "kind": "text",
+      "section": "3 EXPERIMENTS",
+      "page": 6,
+      "text": "We organize the experiments in order of increasing complexity. We begin with classification tasks\n(Section 3.1) to provide intuition about the behavior of the uncertainty score. We then move to\nlarge-scale classification benchmarks (Section 3.2) to test OOD detection performance. Next, we\nexamine calibration for regression benchmarks (Section 3.3) and evaluate high-dimensional industrial regression (Section 3.4) to demonstrate the practical impact. Detailed experimental settings are\nprovided in Appendix A.1."
+    },
+    {
+      "bid": "b054",
+      "kind": "text",
+      "section": "3.1 Two Moons",
+      "page": 6,
+      "text": "3.1 TWO MOONS\nWe visually examine how the proposed uncertainty score behaves across the input space, particularly\nin relation to decision boundaries. For this purpose, we use the two moons binary classification\ndataset (Pedregosa et al., 2011) and train a HCM classifier with one hidden layer (16 ReLU units).\nThis experiment serves as an intuitive validation of the geometric structure imposed by HCM."
+    },
+    {
+      "bid": "b055",
+      "kind": "text",
+      "section": "3.1 Two Moons",
+      "page": 6,
+      "text": "Results. Figure 2 illustrates the learned representation from three perspectives. (a) We plot ˆd\nwhere samples exhibiting high deviation (u(x) > 0.15) are highlighted in red. They concentrate\nalong the line connecting the two class directions, (1, 0) and (0, 1), where ∥\nˆd∥2 naturally decreases.\n(b) Projecting these samples back to the input space reveals that they concentrate near the decision\nboundary, where the two classes overlap. (c) The scatter plot of u(x) versus distance to the boundary confirms this trend: samples with large u(x) lie close to the decision boundary, while those\nwith small u(x) are located farther away. Taken together, these observations demonstrate that the\nproposed uncertainty score u(x) serves both as a quantitative measure of prediction confidence and\nas a qualitative marker of inherently ambiguous regions."
+    },
+    {
+      "bid": "b056",
+      "kind": "text",
+      "section": "3.2 Classification-Based OOD Detection on CIFAR-10",
+      "page": 6,
+      "text": "3.2 CLASSIFICATION-BASED OOD DETECTION ON CIFAR-10\nWe now turn to the more challenging setting of multi-class classification to evaluate whether HCM\ncan reliably capture uncertainty on large-scale benchmarks. In particular, we assess HCM for OOD\ndetection under the standardized OpenOOD protocol (Zhang et al., 2023) and compare its performance against a broad range of established OOD detection methods.\nWe train ResNet-18 (He et al., 2016) on CIFAR-10 (Krizhevsky, 2009) as the in-distribution dataset.\nTo evaluate OOD detection, we consider both near-OOD (semantically related classes) and far-OOD\n(different modalities) benchmarks. A full list of datasets and references is provided in Appendix A.1.\nWe compare against a diverse set of representative baselines, including sampling-based approaches\n(Ensembles (Lakshminarayanan et al., 2017) and MC Dropout (Gal & Ghahramani, 2016));\nsoftmax-based approaches including MSP (Hendrycks & Gimpel, 2016) and ODIN (Liang et al.,\n2017), which derive OOD scores from softmax logits; and similarity-based approaches such as Energy (Liu et al., 2020), Mahalanobis Distance (MDS) (Lee et al., 2018), and KNN (Sun et al., 2022)."
+    },
+    {
+      "bid": "b057",
+      "kind": "table",
+      "section": "3.2 Classification-Based OOD Detection on CIFAR-10",
+      "page": 7,
+      "text": "Table 2: AUROC (%) for near- and far-OOD detection across methods. Higher is better. Results are averaged over 5 random seeds.\nOOD Type | MSP | Ensembles | MC | ODIN | Energy | MDS | KNN | ViM | fDBD | NCI | HCM | HCM mix\nNear OOD | 86.73 | 88.89 | 85.21 | 85.49 | 87.52 | 84.91 | 88.07 | 84.20 | 88.87 | 86.49 | 82.23 | 87.90\nFar OOD | 88.96 | 90.86 | 90.50 | 88.46 | 89.36 | 91.90 | 92.59 | 90.52 | 69.52 | 92.49 | 86.45 | 90.12\nAVG | 87.85 | 90.15 | 88.33 | 87.23 | 88.62 | 89.34 | 90.97 | 88.12 | 76.96 | 90.36 | 85.04 | 89.44",
+      "label": "Table 2"
+    },
+    {
+      "bid": "b058",
+      "kind": "text",
+      "section": "3.2 Classification-Based OOD Detection on CIFAR-10",
+      "page": 7,
+      "text": "We also evaluate recent similarity-based variants, including ViM (Wang et al., 2022), fDBD (Liu &\nQin, 2023), and NCI (Liu & Qin, 2025), which refine feature-space residuals or density estimation\nfor improved scalability."
+    },
+    {
+      "bid": "b059",
+      "kind": "text",
+      "section": "3.2 Classification-Based OOD Detection on CIFAR-10",
+      "page": 7,
+      "text": "Results. Table 2 reports AUROC on the near-OOD and far-OOD datasets. In these experiments,\nwe introduce HCM mix, which augments training with interpolated cross-class samples using the\nmixup technique (He et al., 2019). Vanilla HCM, trained with one-hot supervision, tends to push\npredictions too strongly toward single class directions, limiting its ability to express uncertainty.\nMix-up alleviates this by generating intermediate samples with interpolated labels, which, under\nthe hyperspherical decomposition, correspond to directions lying between class anchors on the unit\nsphere. These intermediate directions naturally yield its magnitudes below one, enabling HCM\nto represent uncertainty more faithfully. This hypersphere-based interpretation explains why mixup provides a meaningful boost for HCM but not for conventional methods. In fact, as shown in\nAppendix A.6, applying mixup to existing baselines does not consistently improve OOD detection and can even degrade performance. In contrast, HCM mix achieves an average AUROC of\n89.44%, competitive with KNN (90.97%) and NCI (90.36%), while attaining the lowest computational latency among all methods. Full per-dataset AUROC, FPR@95TPR, and efficiency results\nare provided in Appendix A.5."
+    },
+    {
+      "bid": "b060",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 7,
+      "text": "3.3 UNCERTAINTY CALIBRATION FOR DEPTH ESTIMATION\nWe now turn to regression tasks, where uncertainty calibration remains comparatively underexplored. Unlike classification, which benefits from standardized protocols such as OpenOOD, regression lacks widely adopted benchmarks despite its importance in safety-critical applications (Gustafsson et al., 2023). Because regression uncertainty has received relatively little attention, only a handful of established baselines are available. We therefore compare HCM against three representative\napproaches: Deep Ensembles (Lakshminarayanan et al., 2017), MC Dropout (Gal & Ghahramani,\n2016), and evidential learning (EDL) (Amini et al., 2020)."
+    },
+    {
+      "bid": "b061",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 7,
+      "text": "To ensure comparability across methods, we propose the following calibration procedure on a heldout validation dataset. Raw uncertainty estimates u are scaled using temperature calibration, i.e.,\nucal := uT, where the scalar T is selected so that the empirical coverage of σ, 2σ, 3σ (where σ\nis the standard deviation of the validation set at each ucal) best approximates the theoretical 68%,\n95%, and 99.7% rules. The calibrated uncertainty ucal is then mapped into confidence values via a\nnegative exponential transformation, conf(x) = exp(−ucal(x)). Finally, the confidence values are\nmin–max normalized to [0, 1] to enable fair comparison across methods."
+    },
+    {
+      "bid": "b062",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 7,
+      "text": "We adopt standard metrics spanning calibration (empirical coverage at 1σ, 2σ, and 3σ; regression\nExpected Calibration Error, ECEreg), correlation (Pearson and Spearman), and accuracy (Root Mean\nSquared Error, RMSE). Together, these metrics provide complementary perspectives on whether\nconfidence scores align with prediction errors at both local and global levels (detailed definitions in\nAppendix A.2)."
+    },
+    {
+      "bid": "b063",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 7,
+      "text": "We validate HCM in this setting on pixel-wise regression using the NYU-v2 dataset (Silberman\net al., 2012) for monocular depth estimation. The backbone is a U-Net–style encoder–decoder (Ronneberger et al., 2015). To systematically increase prediction error variance at test time, each input\nis perturbed as x\n′ = x + aε where ε ∼ N (0, I) ∈ R\nD∗\nis Gaussian noise and a ∼ U(0, 0.5) is\na uniform random variable that scales its amplitude. We also perform regression under distribution\nshifts on UCI datasets and provide the results in Appendix A.7."
+    },
+    {
+      "bid": "b064",
+      "kind": "table",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 8,
+      "text": "Table 3: Calibration results on NYU-v2 depth estimation.\nMethod | cov@1σ | cov@2σ | cov@3σ | Pearson ↑ | Spearman ↑ | ECEreg ↓ | RMSE ↓\nEDL | 0.6906 | 0.9252 | 0.9884 | 0.1084 | 0.1370 | 0.0609 | 0.1241\nMC Dropout | 0.7019 | 0.9033 | 0.9645 | 0.1932 | 0.2580 | 0.0645 | 0.1189\nEnsembles | 0.6957 | 0.9280 | 0.9759 | 0.2381 | 0.4684 | 0.1838 | 0.1234\nHCM | 0.7433 | 0.8798 | 0.9167 | 0.4919 | 0.5425 | 0.2160 | 0.1485",
+      "label": "Table 3"
+    },
+    {
+      "bid": "b065",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 8,
+      "text": "Results Figure 3 presents the regression results on the test dataset. In (a), HCM exhibits a smooth\nand consistent reduction in error as confidence increases. This well-behaved trend stems from Proposition 1, which links our uncertainty score directly to the true error. By contrast, the baselines show\nweaker calibration: EDL provides only limited separation, Ensembles fail to distinguish errors in the\nlow-confidence region, and MC Dropout produces high errors that remain overconfident. In (b), the\ndistribution of confidence scores further highlights these differences: MC Dropout, EDL, and Ensembles collapse predictions into narrow ranges, leading to overconfident behavior, whereas HCM\nmaintains a broad spread across the confidence scale. Finally, (c) illustrates representative examples\nselected by HCM: high-confidence predictions correspond to clean inputs with small errors, while\nlow-confidence predictions arise from noisy inputs with large errors. Together, these results show\nthat HCM’s confidence values meaningfully capture both input quality and prediction reliability."
+    },
+    {
+      "bid": "b066",
+      "kind": "text",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 8,
+      "text": "Table 3 refines these observations. HCM achieves the strongest alignment between predicted uncertainty and realized error—showing the highest Pearson and Spearman correlations. However,\nHCM lags the variance-based baselines on coverage metrics and ECEreg, and also exhibits a higher\nRMSE. This behavior arises from our decomposition-based prediction: instead of directly regressing the target value, HCM predicts both its magnitude and direction and reconstructs the final output\nas Rd. Small deviations in both components can therefore compound during reconstruction, leading\nto a modest increase in prediction error compared to direct regression approaches. Nevertheless,\nthe magnitude of this RMSE gap remains limited and does not noticeably degrade overall predictive capability. Despite this slight RMSE gap, HCM provides a more reliable uncertainty score by\nmaintaining a significantly stronger correspondence between uncertainty and actual error."
+    },
+    {
+      "bid": "b067",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 8,
+      "text": "3.4 INDUSTRIAL HIGH-DIMENSIONAL REGRESSION\nWe consider a real-world industrial regression task to assess the practical applicability of HCM. This\nexperiment uses proprietary data from a semiconductor manufacturing process, where the objective\nis to predict the 3D geometry of etched wafer holes from spectroscopic ellipsometry measurements\nand to identify anomalous wafers through reliable uncertainty estimates."
+    },
+    {
+      "bid": "b068",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 8,
+      "text": "The dataset consists of high-dimensional spectral signals paired with geometric targets, and we train\na multi-layer perceptron. Confidence values are obtained by aggregating uncertainties at the sample level, followed by the same exponential transformation and temperature calibration described in\nSection 3.3. Unlike the regression benchmarks in Section 3.3, however, we apply quantile normalization instead of min–max scaling. This produces confidence values that are uniformly distributed"
+    },
+    {
+      "bid": "b069",
+      "kind": "caption",
+      "section": "3.3 Uncertainty Calibration for Depth Estimation",
+      "page": 8,
+      "text": "Figure 3: Qualitative and quantitative results for depth estimation. (a) Calibration curves. (b) Distribution of test samples across confidence intervals. (c) Best- and worst-confidence prediction examples with input, prediction, ground truth, and error maps.",
+      "label": "Figure 3"
+    },
+    {
+      "bid": "b070",
+      "kind": "table",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Table 4: Calibration results on the industrial regression dataset.\nMethod | cov@1σ | cov@2σ | cov@3σ | Pearson ↑ | Spearman ↑ | ECEreg ↓ | RMSE ↓\nEDL | 0.6822 | 0.8813 | 0.9453 | −0.2508 | −0.1837 | 2.2615 | 4.7909\nEnsemble | 0.6823 | 0.8755 | 0.9375 | 0.3227 | 0.1220 | 4.1948 | 4.6783\nMC Dropout | 0.6789 | 0.8961 | 0.9570 | −0.0785 | −0.0630 | 4.0164 | 6.5602\nHCM | 0.6799 | 0.8667 | 0.9159 | 0.8435 | 0.7579 | 2.3104 | 5.4022",
+      "label": "Table 4"
+    },
+    {
+      "bid": "b071",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "across quantile bins, enabling a direct evaluation of whether low-confidence estimates can serve\nas an effective filter for high-error cases in real-world industrial settings. We also do not inject\nadditional noise at test time, as the industrial signals already contain substantial noise."
+    },
+    {
+      "bid": "b072",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Results. Figure 4 summarizes the calibration behavior on the industrial dataset. In (a), HCM\nshows a smooth reduction in error with increasing confidence, reaching the lowest errors in the\nhigh-confidence regime while spanning the full confidence range. By contrast, the baselines overall appear uncalibrated, failing to separate high- and low-error cases. In (b), the error distributions\nappear broadly similar across all methods. Despite this similarity, HCM demonstrates clear discriminative power using its uncertainty score. Finally, (c) compares HCM’s error scatter with the\ntheoretical lower bound u from Proposition 1. The figure confirms Proposition 1, which guarantees that when ϵ ≈ 0, the uncertainty score u provides a valid lower bound on the prediction error.\nEmpirically, the bound is nearly tight in this dataset, with u closely following errors. This alignment between theory and practice explains why HCM achieves substantially stronger calibration\nand overall performance than competing methods."
+    },
+    {
+      "bid": "b073",
+      "kind": "caption",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Figure 5: Samples with confidence below 0.1 (colored) and above 0.1 (gray).",
+      "label": "Figure 5"
+    },
+    {
+      "bid": "b074",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Table 4 presents the quantitative results on the\nindustrial dataset. HCM achieves by far the\nstrongest Pearson and Spearman correlations,\ndemonstrating that its uncertainty scores are\nmost tightly aligned with the true errors. However, HCM attains lower coverage at 2σ and\n3σ, compared to the statistically grounded methods that explicitly estimate variance (EDL, MC\nDropout, and Ensembles). RMSE is also higher\nfor HCM, reflecting its sensitivity to the intrinsic\nnoise in the industrial signals, whereas variance-based methods exhibit stronger robustness."
+    },
+    {
+      "bid": "b075",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Figure 5 highlights the industrial test results\nacross methods. HCM consistently assigns low\nconfidence (< 0.1) to samples with large prediction errors, confirming Proposition 1 in practice:\nwhen the uncertainty score is large, the error is\nnecessarily large as well. This enables HCM to detect unreliable predictions at test time without\naccess to ground truth, relying solely on its uncertainty score. By contrast, EDL, Ensembles, and"
+    },
+    {
+      "bid": "b076",
+      "kind": "caption",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 9,
+      "text": "Figure 4: Industrial regression calibration. (a) Calibration curves. (b) Distribution of test samples across prediction error intervals. (c) HCM’s RMSE scatter with u",
+      "label": "Figure 4"
+    },
+    {
+      "bid": "b077",
+      "kind": "text",
+      "section": "3.4 Industrial High-Dimensional Regression",
+      "page": 10,
+      "text": "MC Dropout struggle to separate high-error cases into low-confidence regions. These findings make\nHCM particularly well-suited for safety-critical industrial applications, where identifying and filtering out unreliable predictions is crucial for trustworthy deployment."
+    },
+    {
+      "bid": "b078",
+      "kind": "text",
+      "section": "4 CONCLUSION",
+      "page": 10,
+      "text": "4 CONCLUSION\nWe introduced HCM, a prior-free and lightweight framework for uncertainty quantification\ngrounded in geometric structure. By aligning uncertainty scores directly with prediction error, HCM\nprovides both theoretical guarantees and strong empirical performance across regression, classification, depth estimation, and industrial datasets. Its core strength lies in geometric decomposition:\nseparating outputs into magnitude and direction yields interpretable scores and enables full use of\nthe confidence spectrum. Unlike variance-based methods prone to overconfidence, HCM maintains\nfine-grained calibration over the entire [0,1] interval, allowing reliable sample-wise separation.\nLimitations and future work."
+    },
+    {
+      "bid": "b079",
+      "kind": "text",
+      "section": "4 CONCLUSION",
+      "page": 10,
+      "text": "The uncertainty score u(x) may depend on training dynamics. As seen in our ablation study (Appendix A.8), overly large λ or an excessively high learning rate can destabilize the unit-norm constraint, pushing d off the hypersphere and hindering the learning of R. Thus, u(x) may be influenced\nby the interaction between constraint strength and optimization settings, and it does not explicitly\nseparate aleatoric from epistemic uncertainty. HCM currently operates only at the output level and\nrequires light fine-tuning, which may limit applicability to frozen or zero-shot large language models. In addition, the method assumes that targets admit a magnitude–direction decomposition, which\nmay restrict tasks with intrinsically multi-valued outputs. Future work includes extending HCM to\nlarger or multimodal models, improving uncertainty decomposition, and leveraging HCM’s ability\nto flag high-error samples for active learning."
+    },
+    {
+      "bid": "b080",
+      "kind": "text",
+      "section": "ACKNOWLEDGEMENTS",
+      "page": 10,
+      "text": "ACKNOWLEDGEMENTS\nThis research was supported by Samsung Electronic Co., Ltd (IO230425-06044-01)."
+    },
+    {
+      "bid": "b081",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "REFERENCES\nSoyed Tuhin Ahmed, Michael Hefenbrock, and Mehdi B. Tahoori. Tiny deep ensemble: Uncertainty\nestimation in edge ai accelerators via ensembling normalization layers with shared weights. In\nProceedings of the 43rd IEEE/ACM International Conference on Computer-Aided Design (ICCAD), pp. 1–9. IEEE, 2024. doi: 10.1145/3676536.3676804.\nAlexander Amini, Wilko Schwarting, Ava Soleimany, and Daniela Rus. Deep evidential regression.\nAdvances in Neural Information Processing Systems, 33:14927–14937, 2020."
+    },
+    {
+      "bid": "b082",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "Bernd Bischl, Giuseppe Casalicchio, Taniya Das, Matthias Feurer, Sebastian Fischer, Pieter Gijsbers, Subhaditya Mukherjee, Andreas C Muller, L ¨ aszl ´ o N´ emeth, Luis Oala, et al. Openml: ´\nInsights from 10 years and more than a thousand papers. Patterns, 6(7), 2025."
+    },
+    {
+      "bid": "b083",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "Mircea Cimpoi, Subhransu Maji, Iasonas Kokkinos, Sammy Mohamed, and Andrea Vedaldi. Describing textures in the wild. In Proceedings of the IEEE/CVF Conference on Computer Vision\nand Pattern Recognition (CVPR), pp. 3606–3613, 2014."
+    },
+    {
+      "bid": "b084",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale\nhierarchical image database. In Proceedings of the IEEE/CVF Conference on Computer Vision\nand Pattern Recognition (CVPR), pp. 248–255, 2009."
+    },
+    {
+      "bid": "b085",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep\nbidirectional transformers for language understanding. In Proceedings of the 2019 conference of\nthe North American chapter of the association for computational linguistics: human language\ntechnologies, volume 1 (long and short papers), pp. 4171–4186, 2019."
+    },
+    {
+      "bid": "b086",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 10,
+      "text": "Yousef El-Laham, Niccolo Dalmasso, Elizabeth Fons, and Svitlana Vyetrenko. Deep gaussian mix- `\nture ensembles. In Uncertainty in Artificial Intelligence, pp. 549–559. PMLR, 2023."
+    },
+    {
+      "bid": "b087",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Andre Esteva, Alexandre Robicquet, Bharath Ramsundar, Volodymyr Kuleshov, Mark DePristo,\nKatherine Chou, Claire Cui, Greg Corrado, Sebastian Thrun, and Jeff Dean. A guide to deep\nlearning in healthcare. Nature Medicine, 25:24–29, 2019."
+    },
+    {
+      "bid": "b088",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Yarin Gal and Zoubin Ghahramani. Dropout as a bayesian approximation: Representing model uncertainty in deep learning. In Proceedings of the International Conference on Machine Learning\n(ICML), pp. 1050–1059. PMLR, 2016."
+    },
+    {
+      "bid": "b089",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Tilmann Gneiting, Fadoua Balabdaoui, and Adrian E. Raftery. Probabilistic forecasts, calibration\nand sharpness. Journal of the Royal Statistical Society: Series B (Statistical Methodology), 69(2):\n243–268, 2007. doi: 10.1111/j.1467-9868.2007.00587.x."
+    },
+    {
+      "bid": "b090",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Yantao Gong, Cao Liu, Fan Yang, Xunliang Cai, Guanglu Wan, Jiansong Chen, Weipeng Zhang, and\nHoufeng Wang. Confidence calibration for intent detection via hyperspherical space and rebalanced accuracy-uncertainty loss. In Proceedings of the AAAI Conference on Artificial Intelligence,\nvolume 36, pp. 10690–10698, 2022."
+    },
+    {
+      "bid": "b091",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Chuan Guo, Geoff Pleiss, Yu Sun, and Kilian Q. Weinberger. On calibration of modern neural\nnetworks. In Proceedings of the International Conference on Machine Learning (ICML), pp.\n1321–1330. PMLR, 2017."
+    },
+    {
+      "bid": "b092",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Fredrik K Gustafsson, Martin Danelljan, and Thomas B Schon. How reliable is your regression ¨\nmodel’s uncertainty under real-world distribution shifts? arXiv preprint arXiv:2302.03679, 2023.\nKaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition\n(CVPR), pp. 770–778, 2016."
+    },
+    {
+      "bid": "b093",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Tong He, Zhi Zhang, Hang Zhang, Zhongyue Zhang, Junyuan Xie, and Mu Li. Bag of tricks\nfor image classification with convolutional neural networks. In Proceedings of the IEEE/CVF\nConference on Computer Vision and Pattern Recognition (CVPR), pp. 558–567, Long Beach,\nCA, USA, June 2019. doi: 10.1109/CVPR.2019.00066."
+    },
+    {
+      "bid": "b094",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Dan Hendrycks and Kevin Gimpel. A baseline for detecting misclassified and out-of-distribution\nexamples in neural networks. arXiv preprint arXiv:1610.02136, 2016."
+    },
+    {
+      "bid": "b095",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Alex Kendall and Yarin Gal. What uncertainties do we need in bayesian deep learning for computer\nvision? Advances in Neural Information Processing Systems, 30, 2017."
+    },
+    {
+      "bid": "b096",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Abbas Khosravi, Saeid Nahavandi, Doug Creighton, and Amir F. Atiya. Comprehensive review\nof neural network-based prediction intervals and new advances. IEEE Transactions on Neural\nNetworks, 22(9):1341–1356, 2011."
+    },
+    {
+      "bid": "b097",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Roger Koenker. Quantile regression, volume 38. Cambridge University Press, 2005."
+    },
+    {
+      "bid": "b098",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Nikita Kotelevskii, Aleksandr Artemenkov, Kirill Fedyanin, Fedor Noskov, Alexander Fishkov,\nArtem Shelmanov, Artem Vazhentsev, Aleksandr Petiushko, and Maxim Panov. Nonparametric\nuncertainty quantification for single deterministic neural network. Advances in Neural Information Processing Systems, 35:36308–36323, 2022.\nAlex Krizhevsky. Learning multiple layers of features from tiny images. Technical report, University\nof Toronto, 2009."
+    },
+    {
+      "bid": "b099",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Balaji Lakshminarayanan, Alexander Pritzel, and Charles Blundell. Simple and scalable predictive uncertainty estimation using deep ensembles. Advances in Neural Information Processing\nSystems, 30, 2017."
+    },
+    {
+      "bid": "b100",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Yann LeCun, Leon Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to ´\ndocument recognition. Proceedings of the IEEE, 86(11):2278–2324, 1998."
+    },
+    {
+      "bid": "b101",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 11,
+      "text": "Kimin Lee, Kibok Lee, Honglak Lee, and Jinwoo Shin. A simple unified framework for detecting\nout-of-distribution samples and adversarial attacks. Advances in Neural Information Processing\nSystems, 31, 2018."
+    },
+    {
+      "bid": "b102",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Shiyu Liang, Yixuan Li, and Rayadurgam Srikant. Enhancing the reliability of out-of-distribution\nimage detection in neural networks. arXiv preprint arXiv:1706.02690, 2017."
+    },
+    {
+      "bid": "b103",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Litian Liu and Yao Qin. Fast decision boundary based out-of-distribution detector. arXiv preprint\narXiv:2312.11536, 2023."
+    },
+    {
+      "bid": "b104",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Litian Liu and Yao Qin. Detecting out-of-distribution through the lens of neural collapse. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp.\n15424–15433, 2025."
+    },
+    {
+      "bid": "b105",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Weitang Liu, Xiaoyun Wang, John Owens, and Yixuan Li. Energy-based out-of-distribution detection. Advances in Neural Information Processing Systems, 33:21464–21475, 2020.\nAndrew L Maas, Raymond E Daly, Peter T Pham, Dan Huang, Andrew Y Ng, and Christopher\nPotts. Learning word vectors for sentiment analysis. In Proceedings of the 49th Annual Meeting\nof the Association for Computational Linguistics, 2011."
+    },
+    {
+      "bid": "b106",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Andrey Malinin and Mark Gales. Predictive uncertainty estimation via prior networks. Advances in\nNeural Information Processing Systems, 31, 2018."
+    },
+    {
+      "bid": "b107",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Kanti V Mardia and Peter E Jupp. Directional statistics. John Wiley & Sons, 2009."
+    },
+    {
+      "bid": "b108",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Jishnu Mukhoti, Andreas Kirsch, Joost Van Amersfoort, Philip HS Torr, and Yarin Gal. Deep\ndeterministic uncertainty: A new simple baseline. In Proceedings of the IEEE/CVF Conference\non Computer Vision and Pattern Recognition (CVPR), pp. 24384–24394, 2023."
+    },
+    {
+      "bid": "b109",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Yuval Netzer, Tao Wang, Adam Coates, Alessandro Bissacco, Bo Wu, and Andrew Y. Ng. Reading\ndigits in natural images with unsupervised feature learning. In Proceedings of the NIPS Workshop\non Deep Learning and Unsupervised Feature Learning, 2011."
+    },
+    {
+      "bid": "b110",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Fabian Pedregosa, Gael Varoquaux, Alexandre Gramfort, Vincent Michel, Bertrand Thirion, Olivier ¨\nGrisel, Mathieu Blondel, Peter Prettenhofer, Ron Weiss, Vincent Dubourg, Jake Vanderplas,\nAlexandre Passos, David Cournapeau, Matthieu Brucher, Matthieu Perrot, and Edouard Duch- ´\nesnay. Scikit-learn: Machine learning in Python. Journal of Machine Learning Research, 12:\n2825–2830, 2011."
+    },
+    {
+      "bid": "b111",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Olaf Ronneberger, Philipp Fischer, and Thomas Brox. U-net: Convolutional networks for biomedical image segmentation. In Proceedings of the International Conference on Medical Image Computing and Computer-Assisted Intervention (MICCAI), volume 9351 of Lecture Notes in Computer Science, pp. 234–241. Springer, 2015. doi: 10.1007/978-3-319-24574-4 28.\nE Saravia, H Liu, Y Huang, J Wu, and A Oche. Carer: Contextualized affect representations for\nemotion recognition. In Proceedings of the 2018 Conference of the North American Chapter of\nthe Association for Computational Linguistics, 2018."
+    },
+    {
+      "bid": "b112",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Glenn Shafer and Vladimir Vovk. A tutorial on conformal prediction. Journal of Machine Learning\nResearch, 9(3), 2008."
+    },
+    {
+      "bid": "b113",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Nathan Silberman, Derek Hoiem, Pushmeet Kohli, and Rob Fergus. Indoor segmentation and support inference from rgbd images. In Proceedings of the European Conference on Computer Vision\n(ECCV), 2012."
+    },
+    {
+      "bid": "b114",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Shengyang Sun, Changyou Chen, and Lawrence Carin. Learning structured weight uncertainty in\nbayesian neural networks. In Artificial Intelligence and Statistics, pp. 1283–1292. PMLR, 2017.\nYiyou Sun, Yifei Ming, Xiaojin Zhu, and Yixuan Li. Out-of-distribution detection with deep nearest\nneighbors. In Proceedings of the International Conference on Machine Learning (ICML), pp.\n20827–20840. PMLR, 2022."
+    },
+    {
+      "bid": "b115",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 12,
+      "text": "Joost Van Amersfoort, Lewis Smith, Yee Whye Teh, and Yarin Gal. Uncertainty estimation using\na single deep deterministic neural network. In Proceedings of the International Conference on\nMachine Learning (ICML), pp. 9690–9700. PMLR, 2020."
+    },
+    {
+      "bid": "b116",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 13,
+      "text": "Joaquin Vanschoren, Jan N. van Rijn, Bernd Bischl, and Luis Torgo. Openml: networked science in\nmachine learning. https://www.openml.org/d/189, 2013."
+    },
+    {
+      "bid": "b117",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 13,
+      "text": "Artem Vazhentsev, Gleb Kuzmin, Akim Tsvigun, Alexander Panchenko, Maxim Panov, Mikhail\nBurtsev, and Artem Shelmanov. Hybrid uncertainty quantification for selective text classification\nin ambiguous tasks. In Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 11659–11681, 2023.\nVladimir Vovk, Alexander Gammerman, and Glenn Shafer. Algorithmic learning in a random world.\nSpringer, 2005."
+    },
+    {
+      "bid": "b118",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 13,
+      "text": "Haoqi Wang, Zhizhong Li, Litong Feng, and Wayne Zhang. Vim: Out-of-distribution with virtuallogit matching. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern\nRecognition (CVPR), pp. 4921–4930, 2022."
+    },
+    {
+      "bid": "b119",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 13,
+      "text": "Jingyang Zhang, Jingkang Yang, Pengyun Wang, Haoqi Wang, Yueqian Lin, Haoran Zhang, Yiyou\nSun, Xuefeng Du, Kaiyang Zhou, Wayne Zhang, Yixuan Li, Ziwei Liu, Yiran Chen, and\nLi Hai. Openood v1.5: Enhanced benchmark for out-of-distribution detection. arXiv preprint\narXiv:2306.09301, 2023."
+    },
+    {
+      "bid": "b120",
+      "kind": "text",
+      "section": "REFERENCES",
+      "page": 13,
+      "text": "Xiang Zhang, Junbo Zhao, and Yann LeCun. Character-level convolutional networks for text classification. In Advances in Neural Information Processing Systems, 2015.\nBolei Zhou, Agata Lapedriza, Aditya Khosla, Aude Oliva, and Antonio Torralba. Places: A 10 million image database for scene recognition. IEEE Transactions on Pattern Analysis and Machine\nIntelligence, 40(6):1452–1464, 2018."
+    },
+    {
+      "bid": "b121",
+      "kind": "text",
+      "section": "A APPENDIX",
+      "page": 13,
+      "text": "A APPENDIX"
+    },
+    {
+      "bid": "b122",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 13,
+      "text": "A.1 EXPERIMENTAL SETUP\nAll experiments were conducted on a single NVIDIA GeForce RTX 4090 GPU. The software environment was Python 3.8.10 (GCC 9.4.0) with PyTorch 2.4.0+cu121, running on CUDA 12.1 and\ncuDNN 9.0.1."
+    },
+    {
+      "bid": "b123",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 13,
+      "text": "Two Moons. We use the standard two moons dataset with 2-dimensional inputs. The model is a\nsimple MLP consisting of two hidden layers with 16 units each and ReLU activations. It has two\noutput branches: a 2D direction vector d and a scalar magnitude R. Training is performed with\nmean squared error (MSE) loss using the Adam optimizer (learning rate 0.001) for 1000 epochs.\nClassification OOD detection on CIFAR-10. We evaluate HCM on large-scale OOD detection\nusing CIFAR-10 as the in-distribution dataset. The backbone is ResNet-18 (He et al., 2016), modified with hyperspherical decomposition into a class-wise direction head and a scalar magnitude head.\nTraining uses SGD with momentum 0.9, weight decay 10−4\n, and initial learning rate 0.1 decayed at\nepochs 30, 60, and 90. We train for 100 epochs with batch size 64."
+    },
+    {
+      "bid": "b124",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 13,
+      "text": "We adopt MixUp augmentation, supporting both pairwise interpolation (k = 2) and Dirichlet-based\nmulti-sample interpolation (k = 20, α = 0.5). Losses are computed with MSE against soft labels,\nconsistent with the hyperspherical objective."
+    },
+    {
+      "bid": "b125",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 13,
+      "text": "At test time, we follow the OpenOOD protocol (Zhang et al., 2023) and evaluate on six OOD\ndatasets: near-OOD datasets (CIFAR-100 (Krizhevsky, 2009), TinyImageNet (Deng et al., 2009))\nand far-OOD dataset (MNIST (LeCun et al., 1998), SVHN (Netzer et al., 2011), Texture (Cimpoi\net al., 2014), Places365 (Zhou et al., 2018)). We report AUROC and FPR@95TPR."
+    },
+    {
+      "bid": "b126",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 13,
+      "text": "In addition, we instrument runtime efficiency by measuring parameter count, FLOPs/MACs, pure\ninference latency/throughput (batch sizes 1 and 64), GPU peak memory usage, and HCM scoring\ncost (average milliseconds per image)."
+    },
+    {
+      "bid": "b127",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "Uncertainty Calibration for Depth Estimation. We further validate HCM on pixel-wise regression using the NYU-v2 dataset (Silberman et al., 2012) for monocular depth estimation. We construct paired image–depth datasets from official training splits, and resize all images to 64×64. The\ndata is divided into 80% training, 10% validation, and 10% testing."
+    },
+    {
+      "bid": "b128",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "The backbone is a U-Net style encoder–decoder (Ronneberger et al., 2015), denoted HCM-UNet,\nwith four downsampling blocks, a bottleneck, and four upsampling blocks. At the output stage,\nthe network predicts both a pixel-wise direction map d and a magnitude map R, whose product\nreconstructs the depth image."
+    },
+    {
+      "bid": "b129",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "Training is performed with mean squared error (MSE) loss for 200 epochs, using the Adam optimizer\n(learning rate 2 × 10−4\n, betas (0.9, 0.999)) and a multi-step scheduler that decays the learning rate\nby 0.1 at epochs 50, 100, and 150. All weights are initialized from a normal distribution.\nAt test time, Gaussian noise a·N (0, 1) with a ∈ [0, 0.5] is added to input images to probe robustness.\nEvaluation metrics include sample-wise RMSE, uncertainty–error scatter plots, selective prediction\nmetrics, and correlation (Spearman’s ρ) between confidence scores and errors. In addition, we\nvisualize best- and worst-confidence predictions, and report error distributions across confidence\nbins using box plots."
+    },
+    {
+      "bid": "b130",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "Industrial High-Dimensional Regression. We further evaluate HCM on a real-world semiconductor manufacturing dataset, where the task is to predict the 3D geometry of etched wafer holes\nfrom high-dimensional spectral inputs. The dataset consists of 1,375 training samples and 4,596\ntest samples. Each input is a 400-dimensional spectrum signal, and the target is a 25-dimensional\ngeometry vector."
+    },
+    {
+      "bid": "b131",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "The regression model is a fully connected network with three hidden layers of width 200, 100, and\n50, each followed by a LeakyReLU activation (negative slope 0.01). The network produces two\noutputs: a scalar magnitude R and a 25-dimensional direction vector d. Training is performed with\nmean squared error (MSE) loss for 1000 epochs, using the Adam optimizer with learning rate 0.002,\nbetas (0.9, 0.999), and weight decay 10−4\n. The learning rate is scheduled to decay by a factor of\n0.1 at epochs 150, 300, 450, 600, 750, and 900.\nUCI benchmark regression. We evaluate HCM on six standard UCI regression datasets obtained\nfrom OpenML (Vanschoren et al., 2013; Bischl et al., 2025): Wine Quality, Concrete Strength,\nEnergy Efficiency, Kin8nm, Power Plant, and Yacht Hydrodynamics. Each dataset is split into 80%\ntraining 10% validation and 10% testing with a fixed random seed for reproducibility."
+    },
+    {
+      "bid": "b132",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "The model is a fully connected network with three hidden layers of 20 units each and LeakyReLU\nactivations (negative slope 0.01). It outputs both a scalar magnitude R and a low-dimensional direction vector d. Training is performed with mean squared error (MSE) loss for 200 epochs using the\nAdam optimizer (learning rate 10−4\n, betas (0.9, 0.999), weight decay 10−4\n)."
+    },
+    {
+      "bid": "b133",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "At test time, we inject additive Gaussian noise ϵ ∼ N (0, σ2\nI) into the input features, with\nσ ∈ 0, 1, 2, 3, 4, 5. This protocol evaluates both the global sensitivity of uncertainty scores under\nincreasing perturbations and their per-sample calibration at fixed noise levels."
+    },
+    {
+      "bid": "b134",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "Text Classification OOD Detection. We evaluate the extensibility of HCM to natural-language\nclassification using AG News (Zhang et al., 2015) as the in-distribution dataset. A bert-base-uncased\nencoder (Devlin et al., 2019) is first fine-tuned on the AG News training set, after which the classifier\nhead is replaced with the HCM decomposition: a direction head d ∈ R\n4\nand a scalar magnitude head\nR ∈ R applied to the CLS representation. The model is then trained for one epoch using the HCM\nloss with batch size 16, maximum sequence length 128, and learning rate 2 × 10−6\n."
+    },
+    {
+      "bid": "b135",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "To assess OOD detection, we adopt a standard binary ID–OOD evaluation protocol using four text\ndatasets: Yelp Polarity, IMDB, Emotion, and DBPedia-14 (Zhang et al., 2015; Maas et al., 2011;\nSaravia et al., 2018). For each dataset, we compute AUROC, FPR@95TPR, and ID accuracy on AG\nNews. All results are averaged over five independent random seeds."
+    },
+    {
+      "bid": "b136",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 14,
+      "text": "Additional 1D Regression. To further examine how hyperspherical decomposition behaves in the\nscalar regression setting, we conduct a series of controlled 1D experiments using synthetic datasets"
+    },
+    {
+      "bid": "b137",
+      "kind": "text",
+      "section": "A.1 EXPERIMENTAL SETUP",
+      "page": 15,
+      "text": "with diverse noise structures: heteroscedastic Gaussian noise, heteroscedastic Laplace noise, bimodal Gaussian mixture noise, and multi-valued regression (y = ±\n√\nx). For each setting, we\ntrain a lightweight fully connected network that predicts a 2D direction vector d and a scalar magnitude R, where scalar targets are embedded into a 2D space via duplication (y, y) to enable the\nsame decomposition as in higher-dimensional regression. All models are trained for 1000 epochs\nusing Adam (learning rate 10−3\n) with a multi-step schedule, and we report both prediction quality and uncertainty behavior across noise regimes. To contextualize HCM’s behavior, we compare\nagainst representative uncertainty baselines: Mixture Density Networks (MDN)(El-Laham et al.,\n2023), Bayesian Neural Networks (BNN)(Sun et al., 2017) with learned epistemic uncertainty,\nand Bayesian models with a global aleatoric noise parameter. All models use comparable network\ncapacity (three hidden layers of width 100) and are trained for 1000 epochs using Adam with learning rate 10−3\nand a multi-step decay schedule. For each noise regime, we report predictive fit and\nper-sample uncertainty behavior."
+    },
+    {
+      "bid": "b138",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "A.2 REGRESSION CALIBRATION METRICS\nWe briefly describe the metrics used in our regression experiments:\nLet D = {(xi\n, yi)}\nN\ni=1 be the evaluation set. The model produces predictions yˆi and an associated\nuncertainty ui\n. After temperature calibration, we obtain\nucal,i = T · ui\n,\nand define the per-sample error ri as the RMSE of prediction yˆi with respect to the target yi\n. Confidence values are further computed as ci = exp(−ucal,i), but the metrics are based on (ucal, r).\nCoverage at 1σ, 2σ, 3σ. We measure the empirical coverage at three scales:\nCov@kσ =\n1\nN\nX\nN\ni=1\n1{ ri ≤ k ucal,i }, k ∈ {1, 2, 3}."
+    },
+    {
+      "bid": "b139",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "The desired values are (0.68, 0.95, 0.997) according to the Gaussian 68–95–99.7 rule. Closer is\nbetter."
+    },
+    {
+      "bid": "b140",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Regression Expected Calibration Error (ECEreg). Samples are partitioned into B bins according\nto ucal. For bin b, let Sb = {i | τb−1 ≤ ucal,i < τb}, and define\nu¯b =\n1\n|Sb|\nX\ni∈Sb\nucal,i, r¯b =\n1\n|Sb|\nX\ni∈Sb\nri\n."
+    },
+    {
+      "bid": "b141",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Then\nECEreg =\n1\nP\nb\n|Sb|\nX\nB\nb=1\n|Sb| ·"
+    },
+    {
+      "bid": "b142",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "u¯b − r¯b"
+    },
+    {
+      "bid": "b143",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": ".\nA smaller value indicates better calibration."
+    },
+    {
+      "bid": "b144",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Correlation. We report both Pearson correlation,\nρPearson =\nPN\ni=1(ucal,i − u¯cal)(ri − r¯)\nqPN\ni=1(ucal,i − u¯cal)\n2\nqPN\ni=1(ri − r¯)\n2\n,\nand Spearman correlation,\nρSpearman = ρPearson\nrank(ucal), rank(r)\n\u0001\n."
+    },
+    {
+      "bid": "b145",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Higher is better, reflecting stronger alignment between uncertainty and error."
+    },
+    {
+      "bid": "b146",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Root Mean Squared Error (RMSE). Finally, we report accuracy as the average per-sample RMSE:\nRMSE = 1\nN\nX\nN\ni=1\nri\n."
+    },
+    {
+      "bid": "b147",
+      "kind": "text",
+      "section": "A.2 REGRESSION CALIBRATION METRICS",
+      "page": 15,
+      "text": "Lower is better."
+    },
+    {
+      "bid": "b148",
+      "kind": "text",
+      "section": "A.3 DETAILS OF THE TRAINING OBJECTIVE",
+      "page": 16,
+      "text": "A.3 DETAILS OF THE TRAINING OBJECTIVE\nFrom the constrained formulation in (1), expanding the prediction error with ey = Reˆ\nd +eRd yields\n∥ey∥\n2\n2 = ∥Reˆ\nd∥\n2\n2 + e\n2\nR + 2Reˆ R⟨ed, d⟩,\nwhich contains a directional term weighted by Rˆ2\nas well as the cross term 2Reˆ R⟨ed, d⟩. In our\ntraining loss in Section 2.4), we instead use the ground-truth magnitude R2\nto weight the directional\nerror:\nLdir = R\n2\n∥ed∥\n2\n2\n."
+    },
+    {
+      "bid": "b149",
+      "kind": "text",
+      "section": "A.3 DETAILS OF THE TRAINING OBJECTIVE",
+      "page": 16,
+      "text": "Since Rˆ2 = R2 + 2ReR + e\n2\nR, near the optimum (Rˆ ≈ R) the difference between using Rˆ2\nand R2\nis only O(|eR|)."
+    },
+    {
+      "bid": "b150",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "A.4 PROOF DETAILS FOR PROPOSITION 2\nAs defined in Section 2.4, the total training objective is\nLtotal = ϕd"
+    },
+    {
+      "bid": "b151",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "R ∥ed∥2\n\u0001\n+ ϕR"
+    },
+    {
+      "bid": "b152",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "eR\n\u0001\n+ λnorm ϕnorm\n∥\nˆd∥2 − 1"
+    },
+    {
+      "bid": "b153",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "\u0001\n."
+    },
+    {
+      "bid": "b154",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "Excluding the norm-regularization term, the loss naturally decomposes into a direction part ϕd and\na magnitude part ϕR. For the proof, it is convenient to analyze the two branches separately.\nStep 1: Magnitude branch. Let y = g(x) + ε, where the ground truth y is decomposed into the\ndeterministic part g(x) and the noise ε ∼ N (0, σ2\nID). Since E"
+    },
+    {
+      "bid": "b155",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "∥ε∥\n2\n2"
+    },
+    {
+      "bid": "b156",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "= Dσ2\nand E⟨g(x), ε⟩ = 0,\nwe obtain\nE"
+    },
+    {
+      "bid": "b157",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "R\n2"
+    },
+    {
+      "bid": "b158",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "= E"
+    },
+    {
+      "bid": "b159",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "∥y∥\n2\n2"
+    },
+    {
+      "bid": "b160",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "= E"
+    },
+    {
+      "bid": "b161",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "∥g(x)∥\n2\n2 + 2⟨g(x), ε⟩ + ∥ε∥\n2\n2"
+    },
+    {
+      "bid": "b162",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "= ∥g(x)∥\n2\n2 + Dσ2\n."
+    },
+    {
+      "bid": "b163",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "Hence, the minimizer of the magnitude branch is\nRˆ⋆\n(x)\n2 = ∥g(x)∥\n2\n2 + Dσ2\n."
+    },
+    {
+      "bid": "b164",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "Step 2: Direction branch. For the direction branch, we focus on the normalized target\nd(x) = y\n∥y∥2\n=\ng(x) + ε\n∥g(x) + ε∥2\n, ε ∼ N (0, σ2\nID)."
+    },
+    {
+      "bid": "b165",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "As discussed above, it is natural to interpret d(x) through the von Mises–Fisher (vMF) distribution (Mardia & Jupp, 2009): we view it as a random unit vector whose mean direction is\nµ(x) = g(x)\n∥g(x)∥2\n."
+    },
+    {
+      "bid": "b166",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "For a vMF-distributed random unit vector d, the expectation always has the form\nE[d] = AD(κ) µ,\ni.e., it is a scalar multiple of the mean direction. In our setting, this implies that the expectation of\nthe normalized noisy target must be of the form\nˆd\n∗\n(x) = E\n\u0014\ny\n∥y∥2\n\u0015\n= C\ng(x)\n∥g(x)∥2\n,\nfor some alignment coefficient C ∈ (0, 1] that depends on the noise level and the dimension D.\nTo compute C, we project d(x) onto the true direction µ(x) and take expectation:\nC = µ(x)\n⊤ E[d(x)] = E"
+    },
+    {
+      "bid": "b167",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "µ(x)\n⊤d(x)"
+    },
+    {
+      "bid": "b168",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "= E\n\u0014\ny\n∥y∥2\n·\ng(x)\n∥g(x)∥2\n\u0015\n=\n1\n∥g(x)∥2\nE\n\u0014\ny · g(x)\n∥y∥2\n\u0015\n."
+    },
+    {
+      "bid": "b169",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 16,
+      "text": "Thus the problem of characterizing the vector expectation reduces to computing the scalar quantity\nE[y · g(x)/∥y∥2]."
+    },
+    {
+      "bid": "b170",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Using the expansion\n1\n∥g(x) + ε∥2\n=\n1\n∥g(x)∥2\n\u0012\n1 +\n2 g(x)·ε\n∥g(x)∥\n2\n2\n+\n∥ε∥\n2\n2\n∥g(x)∥\n2\n2\n\u0013−1/2\n,\nand a Taylor series up to order σ\n4\n, we obtain\nE\n\u0014\ny · g(x)\n∥y∥2\n\u0015\n= ∥g(x)∥2 +\n(1 − D)σ\n2\n2∥g(x)∥2\n+ O\n\u0012\n(D + 2)(D + 4)σ\n4\n∥g(x)∥\n3\n2\n\u0013\n."
+    },
+    {
+      "bid": "b171",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Dividing by ∥g(x)∥2 gives\nC = 1 +\n(1 − D)σ\n2\n2∥g(x)∥\n2\n2\n+ O\n\u0012\n(D + 2)(D + 4)σ\n4\n∥g(x)∥\n4\n2\n\u0013\n."
+    },
+    {
+      "bid": "b172",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Our uncertainty measure for the direction branch is based on the deviation of the squared norm of\nthe mean direction from 1, namely\n1 − ∥ ˆd\n∗\n(x)∥\n2\n2 = 1 −"
+    },
+    {
+      "bid": "b173",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "E\n\u0014\ny\n∥y∥2\n\u0015"
+    },
+    {
+      "bid": "b174",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "2\n2\n= 1 − C\n2\n."
+    },
+    {
+      "bid": "b175",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Using the above expansion of C, we obtain\n1 − C\n2 =\n(D − 1)σ\n2\n∥g(x)∥\n2\n2\n+ O\n\u0012\n(5D2 + 22D + 33)σ\n4\n4∥g(x)∥\n4\n2\n\u0013\n.\n—\nStep 3: Product form. Combining the results from Step 1 and Step 2, we multiply the magnitude\nand direction estimates. From Step 1,\nRˆ2 = ∥g(x)∥\n2\n2 + Dσ2\n,\nand from Step 2,\n1 − ∥ ˆd∥\n2\n2 =\n(D − 1)σ\n2\n∥g(x)∥\n2\n2\n+ O\n\u0012\n(D + 2)(D + 4)σ\n4\n∥g(x)∥\n4\n2\n\u0013\n."
+    },
+    {
+      "bid": "b176",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Thus,\nRˆ2"
+    },
+    {
+      "bid": "b177",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "1 − ∥ ˆd∥\n2\n2"
+    },
+    {
+      "bid": "b178",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "= (D − 1)σ\n2 + O\n\u0012\n(9D2 + 18D)σ\n4\n4∥g(x)∥\n2\n2\n+\nD(5D2 + 22D + 33)σ\n6\n4∥g(x)∥\n4\n2\n\u0013\n."
+    },
+    {
+      "bid": "b179",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Dividing by D − 1 gives\nRˆ2"
+    },
+    {
+      "bid": "b180",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "1 − ∥ ˆd∥\n2\n2"
+    },
+    {
+      "bid": "b181",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "D − 1\n= σ\n2 + O\n\u0012\n(D + 2)(D + 4)σ\n4\n(D − 1)∥g(x)∥\n2\n2\n+\nD(D + 2)(D + 4)σ\n6\n(D − 1)∥g(x)∥\n4\n2\n\u0013\n."
+    },
+    {
+      "bid": "b182",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Keeping only the dominant remainder term yields the simplified form\nRˆ2"
+    },
+    {
+      "bid": "b183",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "1 − ∥ ˆd∥\n2\n2"
+    },
+    {
+      "bid": "b184",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "D − 1\n= σ\n2 + O\n\u0012\n(D + 2)(D + 4)σ\n4\n(D − 1)∥g(x)∥\n2\n2\n\u0013\n."
+    },
+    {
+      "bid": "b185",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "Therefore, our estimator satisfies\nσˆ\n2\n(x) =\nRˆ2"
+    },
+    {
+      "bid": "b186",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "1 − ∥ ˆd∥\n2\n2"
+    },
+    {
+      "bid": "b187",
+      "kind": "text",
+      "section": "A.4 PROOF DETAILS FOR PROPOSITION 2",
+      "page": 17,
+      "text": "D − 1\n=\n1\nD−1\nu(x)\n\u0010\nRˆ(x)(1 + ∥\nˆd(x)∥2)\n\u0011\n= σ\n2 + O\n\u0012\n(D + 2)(D + 4)σ\n4\n(D − 1)∥g(x)∥\n2\n2\n\u0013\n."
+    },
+    {
+      "bid": "b188",
+      "kind": "table",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 18,
+      "text": "Table 5: AUROC (%) for near- and far-OOD detection across different datasets. Higher is better.\nMethod | CIFAR-100 | TIN | MNIST | SVHN | Texture | Places365 | AVG\nMSP | 86.97 | 86.49 | 90.67 | 88.83 | 87.89 | 87.46 | 88.05\nEnsemble | 89.16 | 88.62 | 92.06 | 90.52 | 91.63 | 89.23 | 90.20\nMC Dropout | 85.30 | 85.12 | 93.81 | 91.07 | 85.76 | 89.34 | 88.40\nODIN | 85.51 | 85.47 | 99.18 | 82.37 | 83.07 | 88.21 | 87.30\nEnergy | 87.34 | 87.69 | 97.41 | 85.38 | 85.52 | 89.12 | 88.74\nMDS | 84.92 | 84.89 | 92.03 | 94.31 | 94.36 | 86.90 | 89.55\nKNN | 88.29 | 87.84 | 95.10 | 93.48 | 93.29 | 88.47 | 91.26\nViM | 84.18 | 84.22 | 92.29 | 90.10 | 93.75 | 85.94 | 88.41\nfDBD | 88.86 | 88.87 | 94.44 | 65.52 | 57.27 | 62.86 | 76.30\nNCI | 86.57 | 86.40 | 95.96 | 92.21 | 93.14 | 88.64 | 90.49\nHCM | 81.89 | 82.57 | 85.64 | 89.95 | 87.09 | 83.12 | 85.04\nHCM mix | 87.80 | 87.99 | 89.81 | 92.61 | 90.83 | 88.02 | 89.51",
+      "label": "Table 5"
+    },
+    {
+      "bid": "b189",
+      "kind": "table",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 18,
+      "text": "Table 6: FPR@95TPR (%) for near- and far-OOD detection across different datasets. Lower is better.\nMethod | CIFAR-100 | TIN | MNIST | SVHN | Texture | Places365 | AVG\nMSP | 53.08 | 43.27 | 23.64 | 25.82 | 34.96 | 42.47 | 37.21\nEnsemble | 33.73 | 38.23 | 23.73 | 26.51 | 24.86 | 34.60 | 30.28\nMC Dropout | 43.80 | 47.02 | 26.91 | 28.62 | 38.45 | 33.88 | 36.45\nODIN | 54.22 | 58.00 | 4.04 | 53.15 | 51.63 | 47.74 | 46.28\nEnergy | 46.63 | 49.25 | 10.33 | 43.19 | 50.89 | 44.13 | 40.74\nMDS | 56.38 | 57.31 | 27.42 | 22.84 | 29.61 | 52.50 | 41.01\nKNN | 40.46 | 44.87 | 15.36 | 19.19 | 25.59 | 41.41 | 31.15\nViM | 58.96 | 59.63 | 25.88 | 36.27 | 32.59 | 55.67 | 44.83\nfDBD | 53.20 | 50.17 | 35.00 | 92.81 | 84.78 | 92.44 | 68.07\nNCI | 57.11 | 60.67 | 16.59 | 24.00 | 26.15 | 47.57 | 38.68\nHCM | 79.24 | 77.81 | 69.56 | 46.78 | 66.12 | 76.94 | 69.40\nHCM mix | 48.30 | 50.83 | 42.19 | 21.06 | 37.05 | 53.27 | 42.11",
+      "label": "Table 6"
+    },
+    {
+      "bid": "b190",
+      "kind": "text",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 18,
+      "text": "A.5 DETAILED OOD DETECTION RESULTS\nThis section provides detailed results complementing the CIFAR-10 experiments in Section 3.2.\nWhile the main text reports only average AUROC for near- and far-OOD benchmarks, here we\npresent per-dataset AUROC and FPR@95TPR (Tables 5 and 6). We further include an efficiency\nbenchmark (Table 7), which compares the computational overhead, latency, throughput, and memory usage of different methods. These results demonstrate that HCM achieves competitive efficiency\nwhile maintaining reliable OOD detection performance."
+    },
+    {
+      "bid": "b191",
+      "kind": "text",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 18,
+      "text": "Table 5 reports AUROC values for each individual OOD dataset. While the main text focused on\naverage performance across near- and far-OOD groups, these per-dataset results provide a finergrained view. HCM by itself underperforms compared to several specialized baselines, but when\ncombined with the proposed mixing strategy (HCM mix), performance improves substantially and\nbecomes competitive across diverse OOD types. For example, AUROC gains are particularly clear\non CIFAR-100 and SVHN, indicating that the mixing strategy helps in both semantically similar\n(near-OOD) and dissimilar (far-OOD) settings."
+    },
+    {
+      "bid": "b192",
+      "kind": "text",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 18,
+      "text": "Table 6 presents FPR@95TPR, a stricter metric that highlights false positive behavior under high\nrecall. The results confirm the trend seen in AUROC: HCM alone struggles on some datasets, especially near-OOD cases, but HCM mix significantly reduces false positives. Notably, the improvements are consistent across both image-based (e.g., TinyImageNet, Places365) and texture-style\nOOD data, demonstrating the robustness of the approach."
+    },
+    {
+      "bid": "b193",
+      "kind": "table",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 19,
+      "text": "Table 7: Efficiency benchmark of OOD detection methods. All results measured on CIFAR-10 backbone (ResNet). Latency and throughput are measured on ID subset.\nMethod | Extra Cost | Latency (ms/img) | Throughput (img/s) | Peak Mem (MB)\nMSP | Softmax only | 0.15–0.20 | 6k–7k | 227\nEnsemble (M=5) | 5× forward passes | 0.25–0.38 | 2.6k–4.3k | 577\nMC Dropout | 50× stochastic passes | 1.6–1.8 | ∼600 | 227\nODIN | MSP + backward wrt input | 0.36–0.66 | 1.5k–2.8k | 452\nEnergy | log-sum-exp energy | 0.16–0.33 | 3k–6k | 227\nMDS | feature + Mahalanobis score | 0.20–0.36 | 4.9k–5.9k | 228\nKNN | feature + KNN search | 0.51–0.66 | 1.5k–2.0k | 227\nVIM | feature + covariance eigenspace | 0.18–0.20 | 5.4k–5.5k | 227\nfDBD | feature + distance-based score | 0.21 | 4.7k–6.3k | 228\nNCI | feature + canonical corr score | 0.37 | 2.7k–6.5k | 228\nHCM (ours) | magnitude + direction calc | 0.19 | 5k–6.8k | 226",
+      "label": "Table 7"
+    },
+    {
+      "bid": "b194",
+      "kind": "text",
+      "section": "A.5 Detailed OOD Detection Results",
+      "page": 19,
+      "text": "Finally, Table 7 evaluates efficiency trade-offs. Here, sampling-based approaches such as Ensembles and MC Dropout incur substantial costs in latency, throughput, and memory. In contrast, HCM\nachieves a favorable balance: its runtime and memory footprint are nearly identical to MSP or Energy, yet it offers stronger calibration and competitive OOD detection performance. This efficiency\nadvantage makes HCM particularly suitable for deployment in real-time or resource-constrained\nenvironments."
+    },
+    {
+      "bid": "b195",
+      "kind": "text",
+      "section": "A.6 Effect of Mix-up on OOD Detection",
+      "page": 19,
+      "text": "A.6 EFFECT OF MIX-UP ON OOD DETECTION\nTable 8 and Table 9 report the OOD detection performance of various methods when trained with\nmix-up. We observe that, in general, applying mix-up to existing baselines does not consistently\nimprove OOD detection performance, and in some cases even degrades it. For example, MSP, ODIN,\nand Energy all suffer substantial drops in AUROC (−3.61%, −20.95%, and −15.34%, respectively),\nwhile their FPR@95TPR values increase sharply. Other baselines such as Ensemble, MDS, and\nKNN show moderate gains (e.g., KNN improves AUROC by +2.54% and reduces FPR by −3.31%),\nbut these changes remain relatively small."
+    },
+    {
+      "bid": "b196",
+      "kind": "text",
+      "section": "A.6 Effect of Mix-up on OOD Detection",
+      "page": 19,
+      "text": "In contrast, our proposed HCM benefits significantly from mix-up: thanks to its hyperspherical\ndecomposition, mix-up enforces linear relations between interpolated samples on the unit sphere,\nleading to a meaningful gain in OOD detection performance. Specifically, HCM achieves an average\nAUROC improvement of +6.38% and a reduction in FPR@95TPR by −37.67%, representing the\nlargest improvement among all methods. Notably, HCM’s AUROC consistently increases across all\nOOD datasets, while its FPR decreases markedly, especially on SVHN and MNIST."
+    },
+    {
+      "bid": "b197",
+      "kind": "text",
+      "section": "A.6 Effect of Mix-up on OOD Detection",
+      "page": 19,
+      "text": "These results highlight that the improvement under mix-up is not universal, but rather a structural\nadvantage of HCM. The hyperspherical formulation uniquely aligns with the interpolation principle\nof mix-up, allowing OOD detection performance to scale with the regularization. By contrast, other\nmethods either lack this geometric structure or rely on variance-based uncertainty estimates that are\nnot directly compatible with mix-up. Overall, the findings demonstrate that mix-up is most effective\nwhen combined with HCM’s representation, and does not yield general benefits across existing\nmethods."
+    },
+    {
+      "bid": "b198",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 19,
+      "text": "A.7 UCI DATASET RESULTS\nTo further validate the generality of our approach, we also report results on six UCI regression\nbenchmarks: Concrete Strength, Energy Efficiency, Kin8nm, Power Plant, Wine Quality, and Yacht\nHydrodynamics. In these experiments, Gaussian noise N (0, 5I) is injected into the test inputs to\ninduce distribution shifts, allowing us to systematically examine the robustness of uncertainty estimates. Specifically, we evaluate whether the proposed method can reliably detect such shifts and\nwhether calibration performance is preserved under distributional perturbations. These additional\nexperiments complement the main results by confirming that our method maintains reliable calibration and uncertainty estimation across diverse datasets and under noisy input conditions.\nFigure 6 presents the behavior of each method under distribution shifts on the six UCI regression\ndatasets: Concrete Strength, Energy Efficiency, Kin8nm, Power Plant, Wine Quality, and Yacht Hy"
+    },
+    {
+      "bid": "b199",
+      "kind": "table",
+      "section": "A.6 Effect of Mix-up on OOD Detection",
+      "page": 20,
+      "text": "Table 8: AUROC (%) results on CIFAR-10 (ID) with multiple OOD datasets. Higher is better. Diff denotes the change from vanilla to mix-up.\nMethod | CIFAR-100 | SVHN | DTD | TIN | MNIST | Places365 | AVG | Diff\nMSP | 83.93 | 83.84 | 82.97 | 85.09 | 85.25 | 85.57 | 84.44 | −3.61\nEnsemble | 89.96 | 92.28 | 92.12 | 89.36 | 93.33 | 89.90 | 91.16 | +0.96\nMC Dropout | 85.12 | 84.62 | 83.50 | 84.44 | 95.57 | 86.44 | 86.61 | −1.79\nODIN | 66.28 | 39.11 | 74.58 | 69.35 | 69.80 | 79.00 | 66.35 | −20.95\nEnergy | 75.48 | 55.39 | 74.77 | 79.91 | 75.56 | 79.29 | 73.40 | −15.34\nMDS | 85.57 | 96.42 | 90.01 | 84.86 | 99.19 | 91.86 | 91.31 | +1.76\nKNN | 89.73 | 96.02 | 94.42 | 89.67 | 96.99 | 90.02 | 93.80 | +2.54\nVIM | 82.00 | 92.61 | 95.23 | 83.49 | 92.15 | 86.54 | 88.67 | +0.26\nfDBD | 25.82 | 25.03 | 21.97 | 25.06 | 5.72 | 19.34 | 20.49 | −55.81\nNCI | 74.02 | 86.19 | 82.69 | 75.23 | 96.65 | 77.49 | 82.04 | −8.45\nHCM | 88.31 | 92.31 | 90.93 | 88.44 | 93.06 | 88.76 | 90.30 | +5.26",
+      "label": "Table 8"
+    },
+    {
+      "bid": "b200",
+      "kind": "table",
+      "section": "A.6 Effect of Mix-up on OOD Detection",
+      "page": 20,
+      "text": "Table 9: FPR@95TPR (%) on CIFAR-10 (ID) with multiple OOD datasets. Lower is better. Diff denotes the change from vanilla to mix-up.\nMethod | CIFAR-100 | SVHN | DTD | TIN | MNIST | Places365 | AVG | Diff\nMSP | 75.37 | 79.44 | 87.76 | 69.62 | 87.08 | 71.47 | 78.12 | +40.91\nEnsemble | 31.99 | 22.71 | 24.25 | 37.84 | 19.57 | 33.85 | 28.37 | −1.91\nMC Dropout | 28.70 | 21.55 | 25.90 | 27.43 | 20.71 | 23.69 | 24.33 | −12.12\nODIN | 86.24 | 95.37 | 91.80 | 83.56 | 96.92 | 79.57 | 88.24 | +41.96\nEnergy | 85.69 | 95.54 | 92.14 | 80.40 | 93.06 | 84.07 | 88.15 | +47.41\nMDS | 60.77 | 13.95 | 39.28 | 63.03 | 3.11 | 49.51 | 38.44 | −2.57\nKNN | 38.01 | 12.65 | 21.20 | 42.71 | 10.05 | 42.44 | 27.84 | −3.31\nVIM | 70.04 | 29.28 | 25.15 | 65.51 | 33.15 | 57.31 | 46.74 | +1.91\nfDBD | 99.82 | 99.66 | 99.88 | 99.84 | 99.99 | 99.90 | 99.85 | +31.78\nNCI | 87.78 | 59.66 | 75.01 | 86.61 | 16.97 | 81.91 | 67.99 | +29.31\nHCM | 44.14 | 19.87 | 32.83 | 46.49 | 27.38 | 46.11 | 36.47 | −27.29",
+      "label": "Table 9"
+    },
+    {
+      "bid": "b201",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 20,
+      "text": "drodynamics. All methods were first temperature-scaled on the validation set so that the minimum\nconfidence was at least 0.9. For evaluation, Gaussian noise N (0, 5I) was injected into the test set\ninputs to induce distribution shifts, with the black dashed line in the figure denoting the boundary\nbetween validation and test data."
+    },
+    {
+      "bid": "b202",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 20,
+      "text": "Across all six datasets, HCM consistently exhibited a clear drop in confidence once the distribution\nshift occurred. This demonstrates that HCM not only provides well-calibrated uncertainty estimates\non clean data but also responds sensitively to shifts, thereby capturing distributional changes effectively. By contrast, Ensemble showed partial sensitivity, with confidence decreases observed only\nin datasets such as Concrete Strength, Energy Efficiency, and Kin8nm, while remaining largely unchanged in the others. MC Dropout and EDL performed the worst: despite the added noise, their\nconfidence values exhibited little to no variation, indicating poor capability to detect shifts.\nThese results confirm that HCM goes beyond achieving reliable calibration under standard conditions. It also generalizes across diverse regression benchmarks by effectively detecting distribution\nshifts, highlighting its utility in safety-critical applications where robustness to input perturbations\nis essential."
+    },
+    {
+      "bid": "b203",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 20,
+      "text": "Table 10 reports detailed results on six UCI regression datasets (Concrete Strength, Energy Efficiency, Kin8nm, Power Plant, Wine Quality, and Yacht Hydrodynamics) under domain shifts induced by Gaussian noise N (0, 5I). The evaluation covers calibration quality (Monotonicity Index,\nIsotonic Calibration Error, correlation coefficients, and E-AURC) as well as predictive accuracy\n(RMSE)."
+    },
+    {
+      "bid": "b204",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 20,
+      "text": "Across most datasets, HCM consistently delivers the strongest calibration performance. On Energy\nand Kin8nm, HCM clearly dominates, achieving the highest MI and correlation scores while yielding"
+    },
+    {
+      "bid": "b205",
+      "kind": "caption",
+      "section": "A.7 UCI Dataset Results",
+      "page": 21,
+      "text": "(a) Wine quality (b) Concrete (c) Energy (d) Kin8nm (e) Power plant (f) Yacht Figure 6: Distribution shift detection on six UCI regression datasets (Concrete Strength, Energy Efficiency, Kin8nm, Power Plant, Wine Quality, Yacht Hydrodynamics). The black dashed line separates validation (left) and test (right) data. At test time, Gaussian noise N (0, 5I) was injected to induce distribution shifts. Confidence values were temperature-scaled on the validation set (minimum confidence ≥ 0.9). HCM consistently shows a clear drop in confidence under noisy test inputs, effectively capturing distribution shifts, whereas Ensemble exhibits only partial sensitivity and MC Dropout/EDL remain largely insensitive.",
+      "label": "Figure 6"
+    },
+    {
+      "bid": "b206",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 21,
+      "text": "the lowest ICE and E-AURC. On Power Plant, HCM achieves perfect monotonicity (MI = 1.0) with\nexceptionally high correlation coefficients, demonstrating its ability to capture uncertainty under\nsevere distributional shifts. Although HCM sometimes shows relatively larger RMSE values (e.g.,\nConcrete, Yacht), this behavior is expected given that HCM explicitly prioritizes calibration and shift\nsensitivity over raw error minimization."
+    },
+    {
+      "bid": "b207",
+      "kind": "text",
+      "section": "A.7 UCI Dataset Results",
+      "page": 21,
+      "text": "By comparison, MC Dropout often performs well in terms of RMSE and occasionally ICE (for\ninstance, on Concrete and Wine Quality), but its calibration metrics are inconsistent across datasets.\nEnsemble methods sometimes reduce RMSE (notably on Concrete and Wine Quality) but generally\nfail to provide robust calibration, while EDL struggles both in correlation and in calibration quality.\nTaken together, these results confirm that HCM generalizes reliably across diverse regression tasks.\nIt consistently provides well-calibrated uncertainty estimates, responds sensitively to distribution\nshifts, and maintains competitive predictive accuracy, making it particularly suitable for safetycritical applications where robustness under input perturbations is essential."
+    },
+    {
+      "bid": "b208",
+      "kind": "text",
+      "section": "A.8 Ablation on λ on UCI Dataset",
+      "page": 21,
+      "text": "A.8 ABLATION ON λ ON UCI DATASET\nTo examine the sensitivity of the Lagrange multiplier λ, we conduct an ablation study on six UCI\nregression datasets. In this experiment, we vary λ ∈ {0, 1, 3, 5} and report the validation MAE for\neach configuration. This setup allows us to isolate the effect of λ on predictive performance and to\nidentify whether the model exhibits meaningful sensitivity to the choice of this parameter.\nTable 11 shows that across the six UCI regression datasets, the model exhibits only weak sensitivity\nto the choice of λ in several cases. In particular, the Wine, Yacht, and Concrete datasets display\nonly minor fluctuations in validation MAE as λ varies. This pattern suggests that the unit-norm\nconstraint is already well satisfied during training for these tasks, resulting in a small contribution\nfrom the constraint term and thus reducing the overall influence of λ."
+    },
+    {
+      "bid": "b209",
+      "kind": "text",
+      "section": "A.8 Ablation on λ on UCI Dataset",
+      "page": 21,
+      "text": "For the Energy and Power Plant datasets, the variation across different λ values is larger, but no consistent monotonic trend is present. Finally, the Kin8nm dataset shows a notable degradation when"
+    },
+    {
+      "bid": "b210",
+      "kind": "table",
+      "section": "A.7 UCI Dataset Results",
+      "page": 22,
+      "text": "Table 10: Regression benchmarks under domain shift. We inject Gaussian noise N (0, 5I) into the input features to simulate distributional shift. We report Monotonicity Index (MI, higher is better), Isotonic Calibration Error (ICE, lower is better), correlation coefficients (Pearson, Spearman, higher is better), E-AURC (lower is better), and overall mean RMSE (lower is better). Best values are in bold, second best are underlined.\nDataset | Method | MI | ICE | Pearson | Spearman | E-AURC | RMSE\nConcrete | EDL | 0.636 | 38.93 | 0.196 | 0.256 | 15.86 | 43.50\nConcrete | MC Dropout | 0.867 | 29.14 | 0.761 | 0.785 | 7.46 | 75.03\nConcrete | Ensemble | 0.533 | 41.17 | 0.214 | 0.229 | 25.38 | 57.79\nConcrete | HCM | 0.611 | 37.42 | 0.760 | 0.667 | 13.47 | 76.33\nEnergy | EDL | 0.429 | 30.01 | 0.498 | 0.630 | 9.95 | 45.82\nEnergy | MC Dropout | 0.786 | 17.23 | 0.752 | 0.773 | 5.12 | 45.89\nEnergy | Ensemble | 0.300 | 31.29 | -0.056 | -0.094 | 22.64 | 33.35\nEnergy | HCM | 0.842 | 8.32 | 0.844 | 0.834 | 3.08 | 27.44\nKin8nm | EDL | 0.500 | 1.07 | -0.082 | -0.117 | 0.89 | 1.26\nKin8nm | MC Dropout | 0.722 | 0.31 | 0.260 | 0.218 | 0.17 | 0.40\nKin8nm | Ensemble | 0.556 | 0.68 | 0.217 | 0.226 | 0.36 | 0.86\nKin8nm | HCM | 0.842 | 0.43 | 0.642 | 0.525 | 0.18 | 0.68\nPower Plant | EDL | 0.444 | 39.94 | -0.050 | -0.067 | 31.36 | 48.57\nPower Plant | MC Dropout | 0.929 | 102.64 | 0.650 | 0.651 | 38.80 | 214.07\nPower Plant | Ensemble | 0.526 | 60.47 | 0.481 | 0.711 | 15.40 | 119.51\nPower Plant | HCM | 1.000 | 57.82 | 0.838 | 0.969 | 7.18 | 387.25\nWine Quality | EDL | 0.563 | 2.50 | 0.218 | 0.181 | 1.58 | 3.83\nWine Quality | MC Dropout | 0.750 | 1.45 | 0.672 | 0.621 | 0.50 | 2.47\nWine Quality | Ensemble | 0.667 | 2.48 | 0.299 | 0.288 | 1.41 | 3.73\nWine Quality | HCM | 0.737 | 2.17 | 0.734 | 0.779 | 0.73 | 5.36\nYacht | EDL | 0.750 | 0.51 | 0.701 | 0.908 | 0.11 | 9.55\nYacht | MC Dropout | 0.615 | 1.38 | 0.478 | 0.428 | 0.56 | 2.02\nYacht | Ensemble | 0.500 | 0.09 | 0.086 | 0.175 | 0.04 | 2.38\nYacht | HCM | 0.867 | 1.48 | 0.879 | 0.855 | 0.39 | 13.91",
+      "label": "Table 10"
+    },
+    {
+      "bid": "b211",
+      "kind": "table",
+      "section": "A.8 Ablation on λ on UCI Dataset",
+      "page": 22,
+      "text": "Table 11: Validation MAE across λ ∈ {0, 1, 3, 5} on six UCI regression datasets.\nDataset | λ = 0 | λ = 1 | λ = 3 | λ = 5\nWine | 0.5539 | 0.5502 | 0.5522 | 0.5538\nEnergy | 1.8183 | 2.7145 | 2.3795 | 2.0584\nYacht | 0.0527 | 0.0536 | 0.0479 | 0.0601\nConcrete | 4.3095 | 4.3030 | 4.5332 | 4.6356\nKin8nm | 0.0658 | 0.0641 | 0.0709 | 1.3765\nPower Plant | 3.4741 | 4.4440 | 5.1403 | 4.5781",
+      "label": "Table 11"
+    },
+    {
+      "bid": "b212",
+      "kind": "text",
+      "section": "A.8 Ablation on λ on UCI Dataset",
+      "page": 22,
+      "text": "λ = 5, where the validation MAE becomes significantly higher than for the other settings. Inspecting the training loss reveals that, under λ = 5, the constraint term overwhelms the optimization and\nprevents the magnitude branch R from learning properly, which explains the abrupt increase in error.\nOverall, the results suggest that λ should not be viewed as a sensitive hyperparameter. In most cases,\nλ = 0 produces the best or one of the best results, and we therefore recommend starting from λ = 0\nand increasing it gradually only if necessary. Larger values of λ may lead to instability, especially\nin datasets where the unit-norm constraint becomes overly restrictive."
+    },
+    {
+      "bid": "b213",
+      "kind": "table",
+      "section": "A.9 Additional OOD Detection Results on Text Classification",
+      "page": 23,
+      "text": "Table 12: AUROC for OOD detection on text classification using AG News as the in-distribution dataset. Lower values are better. Best values are in bold, second best are underlined.\nMethod | Yelp | IMDB | Emotion | DBPedia\nHCM | 0.9229 | 0.9339 | 0.9716 | 0.9184\nMSP | 0.9019 | 0.8748 | 0.9720 | 0.8813\nHUQ | 0.9343 | 0.9235 | 0.9833 | 0.9353\nNUQ | 0.9695 | 0.9720 | 0.9708 | 0.9686\nRAU | 0.9029 | 0.8786 | 0.9453 | 0.8229",
+      "label": "Table 12"
+    },
+    {
+      "bid": "b214",
+      "kind": "table",
+      "section": "A.9 Additional OOD Detection Results on Text Classification",
+      "page": 23,
+      "text": "Table 13: FPR@95TPR for OOD detection on text classification using AG News as the in-distribution dataset. Lower values are better. Best values are in bold, second best are underlined.\nMethod | Yelp | IMDB | Emotion | DBPedia\nHCM | 0.3388 | 0.3129 | 0.1297 | 0.3309\nMSP | 0.3262 | 0.3460 | 0.1369 | 0.4374\nHUQ | 0.1683 | 0.1636 | 0.0839 | 0.1620\nNUQ | 0.0598 | 0.0523 | 0.0532 | 0.0540\nRAU | 0.3297 | 0.3532 | 0.2588 | 0.6309",
+      "label": "Table 13"
+    },
+    {
+      "bid": "b215",
+      "kind": "text",
+      "section": "A.9 Additional OOD Detection Results on Text Classification",
+      "page": 23,
+      "text": "A.9 ADDITIONAL OOD DETECTION RESULTS ON TEXT CLASSIFICATION\nTo examine the applicability of HCM beyond the domains considered in the main paper, we include supplementary OOD detection experiments on text classification. Using AG News as the\nin-distribution dataset and several widely used NLP corpora as OOD sources, we evaluate whether\nthe hyperspherical decomposition consistently produces meaningful uncertainty scores in language\ntasks."
+    },
+    {
+      "bid": "b216",
+      "kind": "text",
+      "section": "A.9 Additional OOD Detection Results on Text Classification",
+      "page": 23,
+      "text": "Across four OOD datasets, HCM shows consistently competitive AUROC performance relative to\nstandard confidence baselines such as MSP, and clearly improves over RAU (Gong et al., 2022).\nAlthough similarity-based methods (HUQ (Vazhentsev et al., 2023) and NUQ (Kotelevskii et al.,\n2022)) achieve the strongest AUROC and FPR@95TPR scores—as expected from their density- and\nprototype-driven formulations—HCM remains close in performance despite requiring no sampling,\nno density estimation, and only a lightweight modification to the classifier head. Notably, HCM\noutperforms MSP on all datasets in AUROC, indicating that the hyperspherical deviation signal\ncaptures meaningful semantic mismatch even in the language domain. The performance on Emotion\nfurther suggests that HCM is robust under strong semantic shift. Overall, these results confirm that\nthe proposed decomposition generalizes naturally to text classification without architectural tuning\nor task-specific adjustments."
+    },
+    {
+      "bid": "b217",
+      "kind": "text",
+      "section": "A.10 Additional 1D Regression",
+      "page": 23,
+      "text": "A.10 ADDITIONAL 1D REGRESSION\nTo illustrate how hyperspherical decomposition behaves in the scalar regression setting, we evaluate\nHCM on four controlled 1D tasks: heteroscedastic Gaussian noise, heteroscedastic Laplace noise,\nbimodal Gaussian mixture noise, and multi-valued regression (y = ±\n√\nx). The same decomposition\nis applied by embedding each scalar target as (y, y), enabling magnitude–direction factorization.\nFigure 7 summarizes the 1D regression results across four noise settings. Across all noise types,\nHCM consistently reflects both the local noise structure and the global ambiguity of the regression\ntask. Under Gaussian and Laplace heteroscedastic noise, HCM increases its uncertainty proportionally to the noise magnitude, successfully capturing aleatoric variability. In the bimodal setting,\nuncertainty grows with the separation between mixture components, and in the multi-valued task\n(y = ±\n√\nx), HCM assigns larger uncertainty as the two solution branches move farther apart, reflecting the increasing discrepancy between the possible targets. Mixture Density Networks (MDN)\ncapture aleatoric noise to a reasonable extent but do not express epistemic uncertainty. Bayesian\nNeural Networks (BNN) partially capture aleatoric variation but show weak epistemic sensitivity"
+    },
+    {
+      "bid": "b218",
+      "kind": "caption",
+      "section": "A.10 Additional 1D Regression",
+      "page": 24,
+      "text": "(a) Gaussian (b) Laplace (c) Bimodal (d) Multivalued Figure 7: Additional 1D regression results under four noise structures (Gaussian, Laplace, bimodal, and multi-valued). Each panel compares HCM with MDN, BNN–epistemic, and BNN–aleatoric.",
+      "label": "Figure 7"
+    },
+    {
+      "bid": "b219",
+      "kind": "text",
+      "section": "A.10 Additional 1D Regression",
+      "page": 24,
+      "text": "and overall unstable uncertainty estimates, which is consistent with the known difficulty of obtaining reliable uncertainty from single-network Bayesian approximations.\nOverall, HCM is the only method among the compared baselines that is simultaneously sensitive to\naleatoric noise and epistemic uncertainty across all noise regimes."
+    },
+    {
+      "bid": "b220",
+      "kind": "text",
+      "section": "USE OF LARGE LANGUAGE MODELS (LLMS)",
+      "page": 24,
+      "text": "USE OF LARGE LANGUAGE MODELS (LLMS)\nIn preparing this work, we made limited use of a Large Language Model (ChatGPT, OpenAI GPT-5).\nSpecifically:"
+    },
+    {
+      "bid": "b221",
+      "kind": "text",
+      "section": "USE OF LARGE LANGUAGE MODELS (LLMS)",
+      "page": 24,
+      "text": "• Writing Assistance: The LLM was used to improve clarity, grammar, and conciseness of\nEnglish text. Draft paragraphs written by the authors were revised with its help."
+    },
+    {
+      "bid": "b222",
+      "kind": "text",
+      "section": "USE OF LARGE LANGUAGE MODELS (LLMS)",
+      "page": 24,
+      "text": "• Literature Support: The LLM was occasionally used to retrieve references and to generate candidate BibTEX entries, which were subsequently verified by the authors."
+    },
+    {
+      "bid": "b223",
+      "kind": "text",
+      "section": "USE OF LARGE LANGUAGE MODELS (LLMS)",
+      "page": 24,
+      "text": "• Idea Organization: The LLM assisted in structuring some sections of the paper (e.g.,\nexperimental description, figure captions), but all research ideas, methods, and conclusions\nwere conceived and validated by the authors."
+    },
+    {
+      "bid": "b224",
+      "kind": "text",
+      "section": "USE OF LARGE LANGUAGE MODELS (LLMS)",
+      "page": 24,
+      "text": "The authors have carefully reviewed, verified, and take full responsibility for all contents of the\npaper, including any parts drafted with the assistance of the LLM."
+    }
+  ]
+}
